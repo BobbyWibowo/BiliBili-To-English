@@ -713,6 +713,13 @@
       return window.languageManager.getTranslation(text) || null;
     }
 
+    getDictionaryAnswer(normalizedRaw, prepared, options) {
+      if (options && options.skipDictionary) return null;
+      const dictHit = this.getDictionaryTranslation(normalizedRaw) || this.getDictionaryTranslation(prepared);
+      if (!dictHit) return null;
+      return this.postprocessTranslationText(dictHit, prepared, options) || dictHit;
+    }
+
     applyGlossaryInline(text, targetLanguage) {
       if (!ROOT.GenshinGlossary) return text;
       if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) return text;
@@ -1339,15 +1346,10 @@
       }
       const countOnly = this.localAnswer(normalizedRaw, options && options.targetLanguage, options && options.area);
       if (countOnly) return this.buildResult(countOnly, "local", false);
+      const normalizedDict = this.getDictionaryAnswer(normalizedRaw, prepared, options);
+      if (normalizedDict) return this.buildResult(normalizedDict, "dict", false);
       const name = this.officialName(normalizedRaw);
       if (name) return this.buildResult(name, "names", false);
-      if (!(options && options.skipDictionary)) {
-        const dictHit = this.getDictionaryTranslation(normalizedRaw) || this.getDictionaryTranslation(prepared);
-        if (dictHit) {
-          const normalizedDict = this.postprocessTranslationText(dictHit, prepared, options) || dictHit;
-          return this.buildResult(normalizedDict, "dict", false);
-        }
-      }
       if (!this.ready || !this.settings) return this.buildResult(null, null, false);
       const sourceLanguage = (options && options.sourceLanguage) || "auto";
       const chain = this.resolveEngineChain(this.settings, options);
@@ -1440,21 +1442,18 @@
         if ((options && options.skipKnownTranslated !== false) && this.isKnownTranslated(normalizedRaw, targetLanguage)) {
           continue;
         }
-        if (!(options && options.skipDictionary)) {
-          const dictHit = this.getDictionaryTranslation(normalizedRaw) || this.getDictionaryTranslation(prepared);
-          if (dictHit) {
-            const normalizedDict = this.postprocessTranslationText(dictHit, prepared, options) || dictHit;
-            results[index] = this.buildResult(normalizedDict, "dict", false);
-            this.rememberKnownTranslated(normalizedDict, targetLanguage);
-            if (typeof options?.onPartial === "function") {
-              options.onPartial({
-                source: prepared,
-                translation: normalizedDict,
-                engine: "dict",
-              });
-            }
-            continue;
+        const normalizedDict = this.getDictionaryAnswer(normalizedRaw, prepared, options);
+        if (normalizedDict) {
+          results[index] = this.buildResult(normalizedDict, "dict", false);
+          this.rememberKnownTranslated(normalizedDict, targetLanguage);
+          if (typeof options?.onPartial === "function") {
+            options.onPartial({
+              source: prepared,
+              translation: normalizedDict,
+              engine: "dict",
+            });
           }
+          continue;
         }
         const name = this.officialName(normalizedRaw);
         if (name) {
