@@ -1335,11 +1335,11 @@
       const normalizedRaw = this.normalizeText(raw);
       if (!normalizedRaw) return this.buildResult(null, null, false);
       const targetLanguage = this.resolveTargetLanguage(options && options.targetLanguage);
+      const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage);
+      if (glossaryHit) return this.buildResult(glossaryHit, "glossary", false);
       const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
       const prepared = prep.text;
       if (!prepared) return this.buildResult(null, null, false);
-      const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage);
-      if (glossaryHit) return this.buildResult(glossaryHit, "glossary", false);
       if (prep.glossaryApplied) {
         const completed = this.completedGlossaryResult(prepared, normalizedRaw, options);
         if (completed) return this.buildResult(completed, "glossary", false);
@@ -1410,17 +1410,17 @@
         const raw = typeof texts[index] === "string" ? texts[index] : "";
         const normalizedRaw = this.normalizeText(raw);
         if (!normalizedRaw) continue;
-        const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
-        const prepared = prep.text;
-        if (!prepared) continue;
         const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage);
         if (glossaryHit) {
           results[index] = this.buildResult(glossaryHit, "glossary", false);
           if (typeof options?.onPartial === "function") {
-            options.onPartial({ source: prepared, translation: glossaryHit, engine: "glossary" });
+            options.onPartial({ source: normalizedRaw, translation: glossaryHit, engine: "glossary" });
           }
           continue;
         }
+        const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
+        const prepared = prep.text;
+        if (!prepared) continue;
         if (prep.glossaryApplied) {
           const completed = this.completedGlossaryResult(prepared, normalizedRaw, options);
           if (completed) {
