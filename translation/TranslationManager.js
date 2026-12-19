@@ -847,7 +847,7 @@
     }
 
     rememberKnownTranslated(text, targetLanguage) {
-      const normalized = this.preprocessInputText(text);
+      const normalized = this.normalizeText(this.restoreGlossaryText(text));
       if (!normalized) return;
       if (!this.knownOutputs.has(targetLanguage)) {
         this.knownOutputs.set(targetLanguage, { set: new Set(), queue: [] });
@@ -1437,7 +1437,7 @@
           }
           continue;
         }
-        if ((options && options.skipKnownTranslated !== false) && this.isKnownTranslated(prepared, targetLanguage)) {
+        if ((options && options.skipKnownTranslated !== false) && this.isKnownTranslated(normalizedRaw, targetLanguage)) {
           continue;
         }
         if (!(options && options.skipDictionary)) {
