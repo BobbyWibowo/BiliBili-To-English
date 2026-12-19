@@ -480,10 +480,10 @@
     preprocessInputTextInfo(text, targetLanguage) {
       const target = this.resolveTargetLanguage(targetLanguage);
       const counted = this.expandChineseCounts(text, target);
-      const withSlang = ROOT.Slang ? ROOT.Slang.inline(counted, target) : counted;
-      const withGlossary = this.applyGlossaryInline(withSlang, target);
-      const glossaryApplied = withGlossary !== withSlang;
-      const spaced = this.applyBoundarySpacing(withGlossary);
+      const withGlossary = this.applyGlossaryInline(counted, target);
+      const glossaryApplied = withGlossary !== counted;
+      const withSlang = ROOT.Slang ? ROOT.Slang.inline(withGlossary, target) : withGlossary;
+      const spaced = this.applyBoundarySpacing(withSlang);
       return { text: this.normalizeText(spaced), glossaryApplied };
     }
 
