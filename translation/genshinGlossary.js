@@ -305,6 +305,9 @@
       ["希巴拉克", "Xbalanque", 0.97],
       ["修库特尔", "Xiuhcoatl", 0.97],
     ],
+    generic: [
+      ["原神", "Genshin", 0.97],
+    ],
   };
   const ALL = [];
   const BY_NAME = new Map();
