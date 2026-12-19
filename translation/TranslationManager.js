@@ -591,7 +591,7 @@
       }
       if (!out) return null;
       if (out === input) return null;
-      return out;
+      return this.restoreGlossaryText(out) || out;
     }
 
     applyEnglishGrammar(text, options) {
@@ -601,14 +601,16 @@
       if (!out) return out;
 
       const vowelSound = (word) => {
-        const w = word.toLowerCase();
+        const resolved = this.restoreGlossaryText(word);
+        const w = String(resolved || word).toLowerCase();
         if (/^(hour|honest|honou?r|heir)/.test(w)) return true;
         if (/^(uni|use|user|usu|euro|eu|one|once|ubiq)/.test(w)) return false;
         return /^[aeiou]/.test(w);
       };
       out = out.replace(/\b(a|an)\s+([A-Za-z][\w'-]*)/g, (match, article, word) => {
-        if (word.length > 1 && word === word.toUpperCase()) return match;
-        const needsAn = vowelSound(word);
+        const resolvedWord = this.restoreGlossaryText(word) || word;
+        if (word.length > 1 && word === word.toUpperCase() && resolvedWord === word) return match;
+        const needsAn = vowelSound(resolvedWord);
         const isUpper = article[0] === article[0].toUpperCase();
         const fixed = needsAn ? "an" : "a";
         return (isUpper ? fixed[0].toUpperCase() + fixed.slice(1) : fixed) + " " + word;
@@ -712,9 +714,23 @@
     }
 
     applyGlossaryInline(text, targetLanguage) {
-      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.inline !== "function") return text;
+      if (!ROOT.GenshinGlossary) return text;
       if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) return text;
+      if (typeof ROOT.GenshinGlossary.inlineProtected === "function") {
+        return ROOT.GenshinGlossary.inlineProtected(text, targetLanguage);
+      }
+      if (typeof ROOT.GenshinGlossary.inline !== "function") return text;
       return ROOT.GenshinGlossary.inline(text, targetLanguage);
+    }
+
+    restoreGlossaryText(text) {
+      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.restore !== "function") return text;
+      return ROOT.GenshinGlossary.restore(text);
+    }
+
+    hasMissingGlossaryTokens(source, translated) {
+      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.missingTokens !== "function") return false;
+      return ROOT.GenshinGlossary.missingTokens(source, translated);
     }
 
     getGlossaryExact(text, targetLanguage) {
@@ -1544,6 +1560,28 @@
           batchThrew = true;
           batchThrewHard = true;
           batchError = error;
+        }
+        for (let index = 0; index < batch.length; index += 1) {
+          const raw = translatedBatch[index];
+          if (typeof raw !== "string" || !raw) continue;
+          if (!this.hasMissingGlossaryTokens(batch[index].text, raw)) continue;
+          const directText = this.restoreGlossaryText(batch[index].text);
+          if (!directText || directText === batch[index].text) continue;
+          const retry = await this.translateBatchWithFallback(engineChain, [directText], {
+            targetLanguage,
+            sourceLanguage,
+            priority: options?.priority,
+          });
+          if (retry.values[0]) {
+            translatedBatch[index] = retry.values[0];
+            usedEngineBatch[index] = retry.usedEngine[0] || primaryEngine;
+          }
+          if (retry.threw) {
+            batchThrew = true;
+            batchThrewHard = batchThrewHard || !!retry.threwHard;
+            batchError = retry.lastError || batchError;
+            batchErrorEngine = retry.lastErrorEngine || batchErrorEngine;
+          }
         }
         const anyTranslated = translatedBatch.some(Boolean);
         this._recordEngineStatus(primaryEngine, usedEngineBatch, anyTranslated, batchThrew);

@@ -324,6 +324,44 @@
   );
   const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const INLINE_RE = INLINE.length ? new RegExp(INLINE.map((zh) => escapeRegExp(zh)).join("|"), "g") : null;
+  const TOKEN_ALPHABET = "BCDFGHJKLMNPQRSTVWXYZ";
+  const TOKEN_LENGTH = 8;
+  const PROTECTED_TOKEN_RE = /BTG[BCDFGHJKLMNPQRSTVWXYZ]{8}/gi;
+  const TOKEN_BY_ZH = new Map();
+  const EN_BY_TOKEN = new Map();
+
+  function hash32(value) {
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < value.length; index += 1) {
+      hash ^= value.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash >>> 0;
+  }
+
+  function encodeToken(value) {
+    let out = "";
+    let remaining = value >>> 0;
+    for (let index = 0; index < TOKEN_LENGTH; index += 1) {
+      out = TOKEN_ALPHABET.charAt(remaining % TOKEN_ALPHABET.length) + out;
+      remaining = Math.floor(remaining / TOKEN_ALPHABET.length);
+    }
+    return out;
+  }
+
+  const usedTokens = new Set();
+  INLINE.forEach((zh) => {
+    const en = INLINE_BY_NAME.get(zh);
+    let salt = 0;
+    let token = "";
+    do {
+      token = `BTG${encodeToken(hash32(`${zh}\u0000${en}\u0000${salt}`))}`;
+      salt += 1;
+    } while (usedTokens.has(token));
+    usedTokens.add(token);
+    TOKEN_BY_ZH.set(zh, token);
+    EN_BY_TOKEN.set(token, en);
+  });
 
   function baseLanguage(value) {
     return String(value || "").trim().toLowerCase().split(/[-_]/)[0];
@@ -354,16 +392,50 @@
     return !!(hit && hit.confidence >= INLINE_CONFIDENCE);
   }
 
-  function inline(text, targetLanguage) {
+  function replaceInline(text, targetLanguage, mapper) {
     if (!isEnglishTarget(targetLanguage)) return String(text || "");
     let out = String(text || "");
     if (!out || !INLINE_RE) return out;
-    out = out.replace(INLINE_RE, (match) => ` ${INLINE_BY_NAME.get(match)} `);
+    out = out.replace(INLINE_RE, (match) => ` ${mapper(match)} `);
     return out
       .replace(/[ \t]{2,}/g, " ")
       .replace(/[ \t]+\n/g, "\n")
       .replace(/\n[ \t]+/g, "\n")
       .replace(/^[ \t]+|[ \t]+$/g, "");
+  }
+
+  function inline(text, targetLanguage) {
+    return replaceInline(text, targetLanguage, (match) => INLINE_BY_NAME.get(match));
+  }
+
+  function inlineProtected(text, targetLanguage) {
+    return replaceInline(text, targetLanguage, (match) => TOKEN_BY_ZH.get(match));
+  }
+
+  function tokensIn(text) {
+    const found = new Set();
+    String(text || "").replace(PROTECTED_TOKEN_RE, (match) => {
+      found.add(match.toUpperCase());
+      return match;
+    });
+    return found;
+  }
+
+  function restore(text) {
+    return String(text || "").replace(
+      PROTECTED_TOKEN_RE,
+      (match) => EN_BY_TOKEN.get(match.toUpperCase()) || match
+    );
+  }
+
+  function missingTokens(source, output) {
+    const expected = tokensIn(source);
+    if (!expected.size) return false;
+    const actual = tokensIn(output);
+    for (const token of expected) {
+      if (!actual.has(token)) return true;
+    }
+    return false;
   }
 
   ROOT.GenshinGlossary = {
@@ -375,6 +447,9 @@
     confidence,
     isInline,
     inline,
+    inlineProtected,
+    restore,
+    missingTokens,
     isEnglishTarget,
   };
 })();
