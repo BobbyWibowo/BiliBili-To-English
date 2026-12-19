@@ -858,13 +858,18 @@
       this.schedulePersist();
     }
 
-    lookupCache(key) {
+    lookupSessionCache(key) {
       const sessionEntry = this.sessionCache.get(key);
-      if (sessionEntry !== undefined) {
-        if (Date.now() - sessionEntry.at <= this.SESSION_TTL_MS) return sessionEntry.value;
-        this.sessionBytes -= sessionEntry.bytes;
-        this.sessionCache.delete(key);
-      }
+      if (sessionEntry === undefined) return undefined;
+      if (Date.now() - sessionEntry.at <= this.SESSION_TTL_MS) return sessionEntry.value;
+      this.sessionBytes -= sessionEntry.bytes;
+      this.sessionCache.delete(key);
+      return undefined;
+    }
+
+    lookupCache(key) {
+      const sessionHit = this.lookupSessionCache(key);
+      if (sessionHit !== undefined) return sessionHit;
       if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) return undefined;
       const memoryHit = this.memoryCache.get(key);
       if (memoryHit !== undefined) {
@@ -1293,9 +1298,10 @@
       const sourceLanguage = (options && options.sourceLanguage) || "auto";
       const chain = this.resolveEngineChain(this.settings, options);
       if (!chain.length) return this.buildResult(null, null, false);
-      for (const engineName of chain) {
+      for (let chainIndex = 0; chainIndex < chain.length; chainIndex += 1) {
+        const engineName = chain[chainIndex];
         const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
-        const cached = this.lookupCache(key);
+        const cached = chainIndex === 0 ? this.lookupCache(key) : this.lookupSessionCache(key);
         if (cached === NEGATIVE_CACHE_SENTINEL) {
           return this.buildResult(null, engineName, true);
         }
@@ -1385,9 +1391,10 @@
         }
         if (!primaryEngine) continue;
         let cacheHit = false;
-        for (const engineName of engineChain) {
+        for (let chainIndex = 0; chainIndex < engineChain.length; chainIndex += 1) {
+          const engineName = engineChain[chainIndex];
           const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
-          const cached = this.lookupCache(key);
+          const cached = chainIndex === 0 ? this.lookupCache(key) : this.lookupSessionCache(key);
           if (cached === NEGATIVE_CACHE_SENTINEL) {
             cacheHit = true;
             break;
@@ -1502,18 +1509,18 @@
           let raw = translatedBatch[index];
           if (shoutedBatch && typeof raw === "string") raw = this.repairShouting(item.text, raw, true);
           const normalized = this.postprocessTranslationText(raw, item.text, options);
+          const usedEngine = usedEngineBatch[index] || primaryEngine;
           if (normalized) {
-            this.storeCache(item.key, normalized, undefined, { area: options && options.area });
+            const cacheKey =
+              usedEngine === primaryEngine
+                ? item.key
+                : this.buildKey(usedEngine, sourceLanguage, targetLanguage, item.text);
+            this.storeCache(cacheKey, normalized, undefined, { area: options && options.area });
             this.failureBackoff.delete(item.key);
           } else if (!batchThrew) {
             this.storeNegativeCache(item.key);
           } else {
             this.noteFailure(item.key);
-          }
-          const usedEngine = usedEngineBatch[index];
-          if (normalized && usedEngine && usedEngine !== primaryEngine) {
-            const usedKey = this.buildKey(usedEngine, sourceLanguage, targetLanguage, item.text);
-            this.storeCache(usedKey, normalized, undefined, { area: options && options.area });
           }
           if (normalized && typeof options?.onPartial === "function") {
             options.onPartial({
