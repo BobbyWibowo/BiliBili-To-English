@@ -320,10 +320,8 @@
     });
   });
   const INLINE = Array.from(INLINE_BY_NAME.keys()).sort(
-    (a, b) => b.length - a.length || a.localeCompare(b, "zh")
+    (a, b) => Array.from(b).length - Array.from(a).length || a.localeCompare(b, "zh")
   );
-  const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const INLINE_RE = INLINE.length ? new RegExp(INLINE.map((zh) => escapeRegExp(zh)).join("|"), "g") : null;
   const TOKEN_ALPHABET = "BCDFGHJKLMNPQRSTVWXYZ";
   const TOKEN_LENGTH = 8;
   const PROTECTED_TOKEN_RE = /BTG[BCDFGHJKLMNPQRSTVWXYZ]{8}/gi;
@@ -363,6 +361,28 @@
     EN_BY_TOKEN.set(token, en);
   });
 
+  const INLINE_TRIE_ROOT = { children: new Map(), entry: null };
+  INLINE.forEach((zh) => {
+    let node = INLINE_TRIE_ROOT;
+    for (const char of zh) {
+      const codePoint = char.codePointAt(0);
+      let child = node.children.get(codePoint);
+      if (!child) {
+        child = { children: new Map(), entry: null };
+        node.children.set(codePoint, child);
+      }
+      node = child;
+    }
+    node.entry = { en: INLINE_BY_NAME.get(zh), token: TOKEN_BY_ZH.get(zh) };
+  });
+  const INLINE_START_CODES = new Uint8Array(0x10000);
+  const INLINE_START_ASTRAL = new Set();
+  INLINE.forEach((zh) => {
+    const codePoint = zh.codePointAt(0);
+    if (codePoint < 0x10000) INLINE_START_CODES[codePoint] = 1;
+    else INLINE_START_ASTRAL.add(codePoint);
+  });
+
   function baseLanguage(value) {
     return String(value || "").trim().toLowerCase().split(/[-_]/)[0];
   }
@@ -392,11 +412,49 @@
     return !!(hit && hit.confidence >= INLINE_CONFIDENCE);
   }
 
-  function replaceInline(text, targetLanguage, mapper) {
+  function replaceInline(text, targetLanguage, render) {
     if (!isEnglishTarget(targetLanguage)) return String(text || "");
     let out = String(text || "");
-    if (!out || !INLINE_RE) return out;
-    out = out.replace(INLINE_RE, (match) => ` ${mapper(match)} `);
+    if (!out || !INLINE.length) return out;
+    const parts = [];
+    let last = 0;
+    let index = 0;
+    while (index < out.length) {
+      const codePoint = out.codePointAt(index);
+      const step = codePoint > 0xffff ? 2 : 1;
+      const startsTerm = codePoint < 0x10000
+        ? INLINE_START_CODES[codePoint] === 1
+        : INLINE_START_ASTRAL.has(codePoint);
+      if (!startsTerm) {
+        index += step;
+        continue;
+      }
+      let node = INLINE_TRIE_ROOT;
+      let matched = null;
+      let end = index;
+      let probe = index;
+      while (probe < out.length) {
+        const current = out.codePointAt(probe);
+        node = node.children.get(current);
+        if (!node) break;
+        probe += current > 0xffff ? 2 : 1;
+        if (node.entry) {
+          matched = node.entry;
+          end = probe;
+        }
+      }
+      if (matched) {
+        parts.push(out.slice(last, index), " ", render(matched), " ");
+        last = end;
+        index = end;
+      } else {
+        index += step;
+      }
+    }
+    if (parts.length) {
+      if (last < out.length) parts.push(out.slice(last));
+      out = parts.join("");
+    }
     return out
       .replace(/[ \t]{2,}/g, " ")
       .replace(/[ \t]+\n/g, "\n")
@@ -405,11 +463,11 @@
   }
 
   function inline(text, targetLanguage) {
-    return replaceInline(text, targetLanguage, (match) => INLINE_BY_NAME.get(match));
+    return replaceInline(text, targetLanguage, (entry) => entry.en);
   }
 
   function inlineProtected(text, targetLanguage) {
-    return replaceInline(text, targetLanguage, (match) => TOKEN_BY_ZH.get(match));
+    return replaceInline(text, targetLanguage, (entry) => entry.token);
   }
 
   function tokensIn(text) {
