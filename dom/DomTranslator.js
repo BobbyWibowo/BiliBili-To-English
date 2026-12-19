@@ -228,6 +228,7 @@
 
     updateSettings(nextSettings) {
       const prevLanguage = this.settings && this.settings.targetLanguage;
+      const prevGlossary = this.settings?.learn?.genshinGlossary === true;
       this.settings = nextSettings;
       if (!this.settings.enabled || this.isRouteExcluded()) {
         this.stop({ restore: true });
@@ -240,8 +241,9 @@
       this.syncHoverBinding();
       if (!this.settings?.learn?.fitText) this.clearOverflowFit();
       this.beginCreatorLayoutGate();
-      if (prevLanguage && prevLanguage !== this.settings.targetLanguage) {
-        this.retranslateFromSavedOriginals();
+      const glossaryChanged = prevGlossary !== (this.settings?.learn?.genshinGlossary === true);
+      if ((prevLanguage && prevLanguage !== this.settings.targetLanguage) || glossaryChanged) {
+        this.retranslateFromSavedOriginals(glossaryChanged);
       }
       this.queueFullRescan();
     }
@@ -256,7 +258,7 @@
       });
     }
 
-    retranslateFromSavedOriginals() {
+    retranslateFromSavedOriginals(force) {
       if (!this.canRun()) return;
       const language = this.settings.targetLanguage;
       this.textState.forEach((state, node) => {
@@ -270,6 +272,7 @@
         const mode = modeFromSettings(this.settings, area);
         const titleCase = this.isLikelyTagElement(node.parentElement);
         if (
+          !force &&
           state.lastSource === source &&
           state.lastLanguage === language &&
           state.lastMode === mode &&

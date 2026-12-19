@@ -83,6 +83,7 @@
       hoverTranslate: false,
       fitText: false,
       properNouns: false,
+      genshinGlossary: false,
     },
     strictCreatorMode: false,
     darkMode: true,
@@ -200,6 +201,7 @@
     merged.learn.hoverTranslate = merged.learn.hoverTranslate === true;
     merged.learn.fitText = merged.learn.fitText === true;
     merged.learn.properNouns = merged.learn.properNouns === true;
+    merged.learn.genshinGlossary = merged.learn.genshinGlossary === true;
     merged.darkMode = merged.darkMode !== false;
     return merged;
   }

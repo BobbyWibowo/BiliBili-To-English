@@ -481,7 +481,8 @@
       const target = this.resolveTargetLanguage(targetLanguage);
       const counted = this.expandChineseCounts(text, target);
       const withSlang = ROOT.Slang ? ROOT.Slang.inline(counted, target) : counted;
-      const spaced = this.applyBoundarySpacing(withSlang);
+      const withGlossary = this.applyGlossaryInline(withSlang, target);
+      const spaced = this.applyBoundarySpacing(withGlossary);
       return this.normalizeText(spaced);
     }
 
@@ -691,6 +692,24 @@
         return null;
       }
       return window.languageManager.getTranslation(text) || null;
+    }
+
+    applyGlossaryInline(text, targetLanguage) {
+      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.inline !== "function") return text;
+      if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) return text;
+      return ROOT.GenshinGlossary.inline(text, targetLanguage);
+    }
+
+    getGlossaryExact(text, targetLanguage) {
+      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.exact !== "function") return null;
+      if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) return null;
+      if (
+        typeof ROOT.GenshinGlossary.isEnglishTarget === "function" &&
+        !ROOT.GenshinGlossary.isEnglishTarget(targetLanguage)
+      ) {
+        return null;
+      }
+      return ROOT.GenshinGlossary.exact(text) || null;
     }
 
     resolveEngineChain(settings, options) {
@@ -1275,8 +1294,11 @@
       const raw = typeof text === "string" ? text : "";
       const normalizedRaw = this.normalizeText(raw);
       if (!normalizedRaw) return this.buildResult(null, null, false);
-      const prepared = this.preprocessInputText(normalizedRaw, options && options.targetLanguage);
+      const targetLanguage = this.resolveTargetLanguage(options && options.targetLanguage);
+      const prepared = this.preprocessInputText(normalizedRaw, targetLanguage);
       if (!prepared) return this.buildResult(null, null, false);
+      const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage);
+      if (glossaryHit) return this.buildResult(glossaryHit, "glossary", false);
       const countOnly = this.localAnswer(normalizedRaw, options && options.targetLanguage, options && options.area);
       if (countOnly) return this.buildResult(countOnly, "local", false);
       const name = this.officialName(normalizedRaw);
@@ -1289,12 +1311,6 @@
         }
       }
       if (!this.ready || !this.settings) return this.buildResult(null, null, false);
-      const targetLanguage =
-        (options && options.targetLanguage) ||
-        this.settings.targetLanguage ||
-        (window.languageManager && window.languageManager.getCurrentLanguage
-          ? window.languageManager.getCurrentLanguage()
-          : "en");
       const sourceLanguage = (options && options.sourceLanguage) || "auto";
       const chain = this.resolveEngineChain(this.settings, options);
       if (!chain.length) return this.buildResult(null, null, false);
@@ -1356,6 +1372,14 @@
         if (!normalizedRaw) continue;
         const prepared = this.preprocessInputText(normalizedRaw, targetLanguage);
         if (!prepared) continue;
+        const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage);
+        if (glossaryHit) {
+          results[index] = this.buildResult(glossaryHit, "glossary", false);
+          if (typeof options?.onPartial === "function") {
+            options.onPartial({ source: prepared, translation: glossaryHit, engine: "glossary" });
+          }
+          continue;
+        }
         const countOnly = this.localAnswer(normalizedRaw, options && options.targetLanguage, options && options.area);
         if (countOnly) {
           results[index] = this.buildResult(countOnly, "local", false);

@@ -491,8 +491,9 @@
       }
       const langChanged = prev && prev.targetLanguage !== nextSettings.targetLanguage;
       const engineChanged = prev && prev.engine !== nextSettings.engine;
+      const glossaryChanged = prev && (prev.learn?.genshinGlossary === true) !== (nextSettings.learn?.genshinGlossary === true);
       const sameVideo = videoIdentity(this.lastUrl) === videoIdentity(location.href);
-      if (!sameVideo || langChanged || engineChanged) {
+      if (!sameVideo || langChanged || engineChanged || glossaryChanged) {
         const previous = sameVideo ? this.currentSubtitleData : null;
         this.lastUrl = location.href;
         this.clearVideoCaches();

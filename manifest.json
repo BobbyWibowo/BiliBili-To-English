@@ -88,6 +88,7 @@
         "translation/properNouns.js",
         "translation/cacheStore.js",
         "translation/slang.js",
+        "translation/genshinGlossary.js",
         "translation/TranslationManager.js",
         "dom/DomTranslator.js",
         "captions/CaptionManager.js",
