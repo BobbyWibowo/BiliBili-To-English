@@ -16,29 +16,7 @@
   const COUNT_UNIT = "亿|億|千万|千萬|百万|百萬|十万|十萬|万|萬|千";
   const COUNT_PART = new RegExp("(\\d+(?:\\.\\d+)?)\\s*(" + COUNT_UNIT + ")", "g");
   const CHINESE_COUNT = new RegExp("(?:\\d+(?:\\.\\d+)?\\s*(?:" + COUNT_UNIT + "))+", "g");
-
-  function storageLocalSet(payload) {
-    if (!globalThis.chrome || !globalThis.chrome.storage || !globalThis.chrome.storage.local) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => {
-      try {
-        globalThis.chrome.storage.local.set(payload, resolve);
-      } catch (_error) {
-        resolve();
-      }
-    });
-  }
-
-  const CACHE_LOG_ROLL_CHARS = 256 * 1024;
-  const CACHE_MAX_LOGS = 8;
-
-  function requestCacheCompaction() {
-    try {
-      globalThis.chrome.runtime.sendMessage({ type: "bte:cacheCompact" }, () => void globalThis.chrome.runtime.lastError);
-    } catch (_error) {
-    }
-  }
+  const HOT_CACHE_LIMIT = 500;
 
   function createDeferred() {
     let resolve;
@@ -81,6 +59,10 @@
       this.map.delete(key);
     }
 
+    has(key) {
+      return this.map.has(key);
+    }
+
     clear() {
       this.map.clear();
     }
@@ -113,8 +95,7 @@
         youdao: youdaoEngine,
         papago: papagoEngine,
       };
-      this.memoryCache = new LruCache(10000);
-      this.persistentCache = new Map();
+      this.memoryCache = new LruCache(HOT_CACHE_LIMIT);
       this.sessionCache = new Map();
       this.sessionBytes = 0;
       this.SESSION_TTL_MS = 10 * 60 * 1000;
@@ -126,19 +107,10 @@
       this.EPHEMERAL_AREAS = new Set(["danmaku", "comments"]);
       this.seenCounts = new Map();
       this.SEEN_COUNTS_MAX = 4000;
-      this.persistBytes = 0;
-      this.persistDirty = 0;
-      this.sessionLog = new Map();
-      this.logDirty = false;
-      this.logSession = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-      this.logSeq = 0;
-      this.persistentLoad = null;
-      this.PERSIST_DEBOUNCE_MS = 5000;
-      this.PERSIST_MIN_DIRTY = 25;
+      this.pendingPersistRequests = new Set();
       this.pending = new Map();
       this.pendingDeferreds = new Set();
       this.knownOutputs = new Map();
-      this.persistTimer = null;
       this.ready = false;
       this.changeUnsubscribe = null;
       this.singleQueue = [];
@@ -286,10 +258,7 @@
     async initialize() {
       if (this.ready) return;
       this.settings = await this.settingsManager.initialize();
-      this.memoryCache.setLimit(this.settings.cache.maxEntries);
-      // Small frames (ads, widgets) rarely translate anything: they load the saved cache on first use.
-      if (this.isSubFrame()) this.persistentLoad = null;
-      else await this.ensurePersistentCache();
+      this.memoryCache.setLimit(Math.min(HOT_CACHE_LIMIT, this.settings.cache.maxEntries));
       this.changeUnsubscribe = this.settingsManager.onChange((nextSettings) => {
         const prevLanguage = this.settings && this.settings.targetLanguage;
         this.settings = nextSettings;
@@ -297,14 +266,13 @@
           this.properNouns.setEnabled(nextSettings.learn && nextSettings.learn.properNouns);
           this.properNouns.setTargetLanguage(nextSettings.targetLanguage);
         }
-        this.memoryCache.setLimit(nextSettings.cache.maxEntries);
+        this.memoryCache.setLimit(Math.min(HOT_CACHE_LIMIT, nextSettings.cache.maxEntries));
         if (!nextSettings.cache.enabled) {
           this.memoryCache.clear();
         }
         if (prevLanguage && prevLanguage !== nextSettings.targetLanguage) {
           this.dropCachesForOtherLanguages(nextSettings.targetLanguage);
         }
-        this.prunePersistentCache();
       });
       if (this.properNouns) {
         this.properNouns.setEnabled(this.settings.learn && this.settings.learn.properNouns);
@@ -354,10 +322,6 @@
       if (this.changeUnsubscribe) {
         this.changeUnsubscribe();
         this.changeUnsubscribe = null;
-      }
-      if (this.persistTimer) {
-        clearTimeout(this.persistTimer);
-        this.persistTimer = null;
       }
       if (this.singleQueueTimer) {
         clearTimeout(this.singleQueueTimer);
@@ -982,18 +946,10 @@
           this.sessionCache.delete(key);
         }
       }
-      let removedPersistent = false;
-      this.persistentCache.forEach((entry, key) => {
-        if (matches(key)) return;
-        this.persistBytes -= this._entryBytes(key, entry && entry.value);
-        this.persistentCache.delete(key);
-        this.sessionLog.delete(key);
-        removedPersistent = true;
-      });
-      if (this.persistBytes < 0) this.persistBytes = 0;
       this.memoryCache.clear();
-      this.schedulePersist();
-      if (removedPersistent) requestCacheCompaction();
+      if (this.settings?.cache?.enabled) {
+        void this.sendCacheMessage({ type: "bte:cacheDropLanguages", targetLanguage: lang });
+      }
     }
 
     lookupSessionCache(key) {
@@ -1016,37 +972,65 @@
       if (sessionHit !== undefined) return sessionHit;
       if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) return undefined;
       const memoryHit = this.memoryCache.get(key);
-      if (memoryHit !== undefined) {
-        if (this.isExpired(memoryHit)) {
-          this.deletePersistentEntry(key);
-          return undefined;
+      if (memoryHit === undefined) return undefined;
+      if (this.isExpired(memoryHit) || memoryHit.value == null) {
+        this.memoryCache.delete(key);
+        return undefined;
+      }
+      memoryHit.updatedAt = Date.now();
+      memoryHit.hits = (memoryHit.hits || 0) + 1;
+      return this.repairCachedCase(key, memoryHit);
+    }
+
+    sendCacheMessage(payload) {
+      return new Promise((resolve) => {
+        try {
+          const runtime = globalThis.chrome && globalThis.chrome.runtime;
+          if (!runtime || typeof runtime.sendMessage !== "function") {
+            resolve(null);
+            return;
+          }
+          runtime.sendMessage(payload, (response) => {
+            if (runtime.lastError) {
+              resolve(null);
+              return;
+            }
+            resolve(response || null);
+          });
+        } catch (_error) {
+          resolve(null);
         }
-        if (memoryHit.value == null) {
-          this.deletePersistentEntry(key);
-          return undefined;
-        }
-        memoryHit.updatedAt = Date.now();
-        memoryHit.hits = (memoryHit.hits || 0) + 1;
-        this.touchPersistent(key, memoryHit);
-        return this.repairCachedCase(key, memoryHit);
+      });
+    }
+
+    async fetchPersistentEntries(keys) {
+      const out = new Map();
+      if (!keys.length || !this.settings?.cache?.enabled) return out;
+      const unique = Array.from(new Set(keys));
+      const response = await this.sendCacheMessage({ type: "bte:cacheGet", keys: unique });
+      if (!response || !response.ok || !response.entries) return out;
+      for (const [key, raw] of Object.entries(response.entries)) {
+        if (!raw || raw.value == null) continue;
+        const entry = {
+          value: raw.value,
+          updatedAt: raw.updatedAt || 0,
+          expiresAt: raw.expiresAt || 0,
+          hits: raw.hits || 0,
+        };
+        if (this.isExpired(entry)) continue;
+        out.set(key, entry);
       }
-      if (!this.persistentCache.has(key)) {
-        return undefined;
-      }
-      const persistentHit = this.persistentCache.get(key);
-      if (this.isExpired(persistentHit)) {
-        this.deletePersistentEntry(key);
-        return undefined;
-      }
-      if (persistentHit.value == null) {
-        this.deletePersistentEntry(key);
-        return undefined;
-      }
-      persistentHit.updatedAt = Date.now();
-      persistentHit.hits = (persistentHit.hits || 0) + 1;
-      this.touchPersistent(key, persistentHit);
-      this.memoryCache.set(key, persistentHit);
-      return this.repairCachedCase(key, persistentHit);
+      return out;
+    }
+
+    sendCachePut(key, value, ttlMs) {
+      const request = this.sendCacheMessage({
+        type: "bte:cachePut",
+        entries: [{ key, value, ttlMs }],
+      })
+        .catch(() => {})
+        .finally(() => this.pendingPersistRequests.delete(request));
+      this.pendingPersistRequests.add(request);
     }
 
     repairCachedCase(key, entry) {
@@ -1097,127 +1081,30 @@
       });
       this.sessionBytes += bytes;
       this.pruneSessionCache();
+      const ttlMs = Number.isFinite(ttlMsOverride)
+        ? ttlMsOverride
+        : this.settings?.cache?.ttlMs || 365 * 24 * 60 * 60 * 1000;
+      this.memoryCache.set(key, {
+        value,
+        updatedAt: now,
+        expiresAt: now + ttlMs,
+        hits: 0,
+      });
       if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) return;
-      const existing = this.persistentCache.get(key);
-      if (!existing && !isNegative) {
+      if (!isNegative) {
         const area = options && options.area;
         if (!this.isWorthPersisting(this._keyText(key), area)) return;
       }
-      const entry = {
-        value,
-        updatedAt: now,
-        expiresAt: now + (Number.isFinite(ttlMsOverride) ? ttlMsOverride : this.settings.cache.ttlMs),
-        hits: (existing && existing.hits) || 0,
-      };
-      if (existing) this.persistBytes -= this._entryBytes(key, existing.value);
-      this.persistBytes += bytes;
-      this.memoryCache.set(key, entry);
-      this.persistentCache.set(key, entry);
-      const cacheSettings = (this.settings && this.settings.cache) || {};
-      const maxBytes =
-        Number.isFinite(cacheSettings.maxBytes) && cacheSettings.maxBytes > 64 * 1024
-          ? cacheSettings.maxBytes
-          : ROOT.CacheStore?.DEFAULT_MAX_BYTES || 10 * 1024 * 1024;
-      const maxEntries =
-        Number.isFinite(cacheSettings.maxEntries) && cacheSettings.maxEntries >= 100
-          ? Math.floor(cacheSettings.maxEntries)
-          : ROOT.CacheStore?.DEFAULT_MAX_ENTRIES || 10000;
-      if (this.persistBytes > maxBytes || this.persistentCache.size > maxEntries) {
-        this.prunePersistentCache();
-      }
-      if (isNegative) return;
-      if (this.persistentCache.get(key) === entry) {
-        this.sessionLog.set(key, entry);
-        this.logDirty = true;
-        this.persistDirty += 1;
-        this.schedulePersist();
-      }
-    }
-
-    touchPersistent(key, entry) {
-      if (entry.value === NEGATIVE_CACHE_SENTINEL || this.persistentCache.get(key) !== entry) return;
-      this.sessionLog.set(key, entry);
-      this.logDirty = true;
+      this.sendCachePut(key, value, ttlMs);
     }
 
     storeNegativeCache(key) {
       this.storeCache(key, NEGATIVE_CACHE_SENTINEL, NEGATIVE_CACHE_TTL_MS);
     }
 
-    deletePersistentEntry(key) {
-      const entry = this.persistentCache.get(key);
-      this.memoryCache.delete(key);
-      this.sessionLog.delete(key);
-      if (!entry) return false;
-      this.persistentCache.delete(key);
-      this.persistBytes -= this._entryBytes(key, entry.value);
-      if (this.persistBytes < 0) this.persistBytes = 0;
-      requestCacheCompaction();
-      return true;
-    }
-
-    prunePersistentCache() {
-      if (!ROOT.CacheStore) return;
-      const cacheSettings = (this.settings && this.settings.cache) || {};
-      const removed = [];
-      this.persistBytes = ROOT.CacheStore.prune(
-        this.persistentCache,
-        cacheSettings.maxBytes,
-        cacheSettings.maxEntries,
-        removed
-      );
-      if (removed.length) {
-        for (const key of removed) this.sessionLog.delete(key);
-        requestCacheCompaction();
-      }
-      if (this.memoryCache && this.memoryCache.map) {
-        for (const key of Array.from(this.memoryCache.map.keys())) {
-          if (!this.persistentCache.has(key)) this.memoryCache.delete(key);
-        }
-      }
-    }
-
-    schedulePersist() {
-      if (this.persistTimer) {
-        clearTimeout(this.persistTimer);
-      }
-      this.persistTimer = setTimeout(() => {
-        this.persistTimer = null;
-        if (this.persistDirty < this.PERSIST_MIN_DIRTY) return;
-        this.writeSessionLog();
-      }, this.PERSIST_DEBOUNCE_MS);
-    }
-
     flushPersist() {
-      if (this.persistTimer) {
-        clearTimeout(this.persistTimer);
-        this.persistTimer = null;
-      }
-      if (this.logDirty) this.writeSessionLog();
-    }
-
-    writeSessionLog() {
-      this.persistDirty = 0;
-      this.logDirty = false;
-      if (!this.sessionLog.size || !this.settings?.cache?.enabled || !ROOT.CacheStore) return;
-      const key = `${ROOT.CacheStore.LOG_PREFIX}${this.logSession}-${this.logSeq}`;
-      const text = ROOT.CacheStore.encodeRows(this.sessionLog);
-      void storageLocalSet({ [key]: text });
-      if (text.length > CACHE_LOG_ROLL_CHARS) {
-        this.logSeq += 1;
-        this.sessionLog.clear();
-        requestCacheCompaction();
-      }
-      if (this.persistBytes > (this.settings.cache.maxBytes || 0) * 1.25) this.prunePersistentCache();
-    }
-
-    async loadPersistentCache() {
-      if (!ROOT.CacheStore) return;
-      const { entries, logKeys, legacy } = await ROOT.CacheStore.readAll();
-      this.persistentCache.forEach((entry, key) => entries.set(key, entry));
-      this.persistentCache = entries;
-      this.prunePersistentCache();
-      if (legacy || logKeys.length > CACHE_MAX_LOGS) requestCacheCompaction();
+      if (!this.pendingPersistRequests.size) return Promise.resolve();
+      return Promise.all(Array.from(this.pendingPersistRequests));
     }
 
     settlePendingWork() {
@@ -1243,24 +1130,19 @@
       this.sessionCache.clear();
       this.sessionBytes = 0;
       this.memoryCache.clear();
-      this.persistentCache.clear();
-      this.persistBytes = 0;
-      this.persistDirty = 0;
-      this.sessionLog.clear();
-      this.logDirty = false;
       this.seenCounts.clear();
       this.pending.clear();
       this.knownOutputs.clear();
       this.failureBackoff.clear();
-      if (this.persistTimer) {
-        clearTimeout(this.persistTimer);
-        this.persistTimer = null;
+      if (this.pendingPersistRequests.size) {
+        await Promise.allSettled(Array.from(this.pendingPersistRequests));
+        this.pendingPersistRequests.clear();
       }
       if (this.singleQueueTimer) {
         clearTimeout(this.singleQueueTimer);
         this.singleQueueTimer = null;
       }
-      if (ROOT.CacheStore) await ROOT.CacheStore.removeAll();
+      await this.sendCacheMessage({ type: "bte:cacheClear" });
     }
 
     buildBatches(items, engine) {
@@ -1513,14 +1395,8 @@
       }
     }
 
-    ensurePersistentCache() {
-      if (!this.persistentLoad) this.persistentLoad = this.loadPersistentCache().catch(() => {});
-      return this.persistentLoad;
-    }
-
     async translateMany(texts, options) {
       await this.initialize();
-      await this.ensurePersistentCache();
       const settings = this.settings;
       const targetLanguage =
         (options && options.targetLanguage) ||
@@ -1538,6 +1414,7 @@
 
       const waits = [];
       const newItemsByKey = new Map();
+      const cacheCandidates = [];
       for (let index = 0; index < texts.length; index += 1) {
         const raw = typeof texts[index] === "string" ? texts[index] : "";
         const normalizedRaw = this.normalizeText(raw);
@@ -1604,50 +1481,88 @@
           continue;
         }
         if (!primaryEngine) continue;
-        let cacheHit = false;
-        for (let chainIndex = 0; chainIndex < engineChain.length; chainIndex += 1) {
-          const engineName = engineChain[chainIndex];
-          const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
-          const cached = chainIndex === 0 ? this.lookupCache(key) : this.lookupSessionCache(key);
-          if (cached === NEGATIVE_CACHE_SENTINEL) {
+        const primaryKey = this.buildKey(primaryEngine, sourceLanguage, targetLanguage, prepared);
+        const syncPrimary = this.lookupCache(primaryKey);
+        if (syncPrimary === NEGATIVE_CACHE_SENTINEL) continue;
+        if (syncPrimary !== undefined) {
+          results[index] = this.buildResult(syncPrimary, primaryEngine, true);
+          if (syncPrimary) this.rememberKnownTranslated(syncPrimary, targetLanguage);
+          if (syncPrimary && typeof options?.onPartial === "function") {
+            options.onPartial({
+              source: normalizedRaw,
+              translation: syncPrimary,
+              engine: primaryEngine,
+            });
+          }
+          continue;
+        }
+        cacheCandidates.push({ index, normalizedRaw, prepared, primaryKey });
+      }
+
+      if (cacheCandidates.length) {
+        const persistentHits = await this.fetchPersistentEntries(
+          cacheCandidates.map((candidate) => candidate.primaryKey)
+        );
+        for (const candidate of cacheCandidates) {
+          const { index, normalizedRaw, prepared, primaryKey } = candidate;
+          let cacheHit = false;
+          for (let chainIndex = 0; chainIndex < engineChain.length; chainIndex += 1) {
+            const engineName = engineChain[chainIndex];
+            let cached;
             if (chainIndex === 0) {
+              const backgroundEntry = persistentHits.get(primaryKey);
+              if (backgroundEntry) {
+                this.memoryCache.set(primaryKey, backgroundEntry);
+                cached = this.repairCachedCase(primaryKey, backgroundEntry);
+              }
+            } else {
+              const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
+              cached = this.lookupSessionCache(key);
+            }
+            if (cached === NEGATIVE_CACHE_SENTINEL) {
+              if (chainIndex === 0) {
+                cacheHit = true;
+                break;
+              }
+              continue;
+            }
+            if (cached !== undefined) {
+              results[index] = this.buildResult(cached, engineName, true);
+              if (cached) this.rememberKnownTranslated(cached, targetLanguage);
+              if (cached && typeof options?.onPartial === "function") {
+                options.onPartial({
+                  source: normalizedRaw,
+                  translation: cached,
+                  engine: engineName,
+                });
+              }
               cacheHit = true;
               break;
             }
+          }
+          if (cacheHit) continue;
+          if (this.isBackingOff(primaryKey)) continue;
+          if (this.pending.has(primaryKey)) {
+            waits.push(
+              this.pending.get(primaryKey).then((entry) => {
+                const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+                const engine = entry && entry.engine ? entry.engine : primaryEngine;
+                results[index] = this.buildResult(value, engine, false);
+                if (value) this.rememberKnownTranslated(value, targetLanguage);
+              })
+            );
             continue;
           }
-          if (cached !== undefined) {
-            results[index] = this.buildResult(cached, engineName, true);
-            if (cached) this.rememberKnownTranslated(cached, targetLanguage);
-            if (cached && typeof options?.onPartial === "function") {
-              options.onPartial({
-                source: normalizedRaw,
-                translation: cached,
-                engine: engineName,
-              });
-            }
-            cacheHit = true;
-            break;
+          if (!newItemsByKey.has(primaryKey)) {
+            newItemsByKey.set(primaryKey, {
+              key: primaryKey,
+              text: prepared,
+              source: normalizedRaw,
+              indexes: [],
+            });
           }
+          newItemsByKey.get(primaryKey).indexes.push(index);
         }
-        if (cacheHit) continue;
-        const key = this.buildKey(primaryEngine, sourceLanguage, targetLanguage, prepared);
-        if (this.isBackingOff(key)) continue;
-        if (this.pending.has(key)) {
-          waits.push(
-            this.pending.get(key).then((entry) => {
-              const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
-              const engine = entry && entry.engine ? entry.engine : primaryEngine;
-              results[index] = this.buildResult(value, engine, false);
-              if (value) this.rememberKnownTranslated(value, targetLanguage);
-            })
-          );
-          continue;
-        }
-        if (!newItemsByKey.has(key)) {
-          newItemsByKey.set(key, { key, text: prepared, source: normalizedRaw, indexes: [] });
-        }
-        newItemsByKey.get(key).indexes.push(index);
       }
 
       if (!primaryEngine || newItemsByKey.size === 0) {

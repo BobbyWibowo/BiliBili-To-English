@@ -218,8 +218,7 @@
   async function clearCaches() {
     if (translationManager) {
       await translationManager.clearAllCaches();
-    }
-    if (settingsManager) {
+    } else if (settingsManager) {
       await settingsManager.clearPersistentCache();
     }
   }

@@ -588,6 +588,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     return `${I18N.verPrefix || "v"}${String(v || "").replace(/^v/i, "")}`;
   }
 
+  function sendRuntimeMessage(payload) {
+    return new Promise((resolve) => {
+      try {
+        if (!chrome?.runtime?.sendMessage) {
+          resolve(null);
+          return;
+        }
+        chrome.runtime.sendMessage(payload, (response) => {
+          void chrome.runtime?.lastError;
+          resolve(response || null);
+        });
+      } catch (_error) {
+        resolve(null);
+      }
+    });
+  }
+
   function sendToBiliTabs(payload) {
     if (!chrome?.tabs?.query) return;
     chrome.tabs.query({ url: ["*://*.bilibili.com/*", "*://bilibili.com/*"] }, (tabs) => {
@@ -903,8 +920,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function refreshCacheCount() {
     if (!els.cacheCount) return;
-    const store = window.BTE?.CacheStore;
-    const { count, bytes } = store ? store.stats((await store.readAll()).entries) : { count: 0, bytes: 0 };
+    const response = await sendRuntimeMessage({ type: "bte:cacheStats" });
+    const { count, bytes } = response && response.ok ? response : { count: 0, bytes: 0 };
     els.cacheCount.textContent = count.toLocaleString();
     lastCacheBytes = bytes;
     if (els.cacheSize) els.cacheSize.textContent = formatBytes(bytes);
@@ -1070,7 +1087,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.darkModeToggle.addEventListener("change", () => persist({ darkMode: els.darkModeToggle.checked }));
 
   els.clearCacheBtn.addEventListener("click", async () => {
-    if (window.BTE?.CacheStore) await window.BTE.CacheStore.removeAll();
+    await sendRuntimeMessage({ type: "bte:cacheClear" });
     sendToBiliTabs({ type: "bte:clearCache" });
     if (els.cacheCount) els.cacheCount.textContent = "0";
     lastCacheBytes = 0;

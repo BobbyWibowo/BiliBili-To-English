@@ -51,6 +51,7 @@
     "service_worker": "background.js",
     "scripts": [
       "translation/cacheStore.js",
+      "translation/cacheService.js",
       "background.js"
     ]
   },

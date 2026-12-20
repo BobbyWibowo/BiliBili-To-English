@@ -394,6 +394,20 @@
     }
 
     async clearPersistentCache() {
+      const runtime = globalThis.chrome && globalThis.chrome.runtime;
+      if (runtime && typeof runtime.sendMessage === "function") {
+        await new Promise((resolve) => {
+          try {
+            runtime.sendMessage({ type: "bte:cacheClear" }, () => {
+              void runtime.lastError;
+              resolve();
+            });
+          } catch (_error) {
+            resolve();
+          }
+        });
+        return;
+      }
       if (ROOT.CacheStore) await ROOT.CacheStore.removeAll();
       else await storageRemove("local", [PERSISTENT_CACHE_KEY]);
     }

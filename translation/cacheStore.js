@@ -160,6 +160,15 @@
     if (stale.length) await call("remove", stale);
   }
 
+  async function writeSnapshot(entries) {
+    const data = (await getAll()) || {};
+    const stale = Object.keys(data).filter(
+      (key) => key === LEGACY_KEY || String(key).startsWith(LOG_PREFIX)
+    );
+    await call("set", { [BASE_KEY]: encodeRows(entries) });
+    if (stale.length) await call("remove", stale);
+  }
+
   async function removeAll() {
     const keys = Object.keys((await getAll()) || {}).filter(isCacheKey);
     if (keys.length) await call("remove", keys);
@@ -189,6 +198,7 @@
     readAll,
     prune,
     compact,
+    writeSnapshot,
     removeAll,
     stats,
   };

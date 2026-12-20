@@ -1,6 +1,6 @@
 if (typeof importScripts === "function" && typeof window === "undefined") {
   try {
-    importScripts("translation/cacheStore.js");
+    importScripts("translation/cacheStore.js", "translation/cacheService.js");
   } catch (_error) {
   }
 }
@@ -75,40 +75,59 @@ if (chrome.commands && chrome.commands.onCommand) {
   });
 }
 
-let cacheCompaction = null;
-let cacheCompactionPending = false;
+let cacheService = null;
 
-function runCacheCompaction(store) {
-  return new Promise((resolve) => chrome.storage.sync.get(SETTINGS_KEY, resolve))
-    .then((data) => {
-      const cache = data && data[SETTINGS_KEY] && data[SETTINGS_KEY].cache;
-      return store.compact(cache && cache.maxBytes, cache && cache.maxEntries);
-    })
-    .catch(() => {});
+function getCacheService() {
+  const host = typeof window !== "undefined" ? window : globalThis;
+  if (!cacheService && host.BTE && typeof host.BTE.CacheService === "function") {
+    cacheService = new host.BTE.CacheService();
+  }
+  return cacheService;
 }
 
-function startCacheCompaction(store) {
-  if (cacheCompaction) {
-    cacheCompactionPending = true;
-    return;
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || typeof message.type !== "string" || !message.type.startsWith("bte:cache")) {
+    return false;
   }
-  cacheCompaction = runCacheCompaction(store).finally(() => {
-    cacheCompaction = null;
-    if (cacheCompactionPending) {
-      cacheCompactionPending = false;
-      startCacheCompaction(store);
-    }
+  if (sender && sender.id && sender.id !== chrome.runtime.id) return false;
+  const service = getCacheService();
+  if (!service) return false;
+  let work;
+  switch (message.type) {
+    case "bte:cacheGet":
+      work = service.get(message.keys);
+      break;
+    case "bte:cachePut":
+      work = service.put(message.entries);
+      break;
+    case "bte:cacheDropLanguages":
+      work = service.dropLanguages(message.targetLanguage);
+      break;
+    case "bte:cacheClear":
+      work = service.clear();
+      break;
+    case "bte:cacheStats":
+      work = service.stats();
+      break;
+    case "bte:cacheCompact":
+      work = service.compact();
+      break;
+    default:
+      return false;
+  }
+  Promise.resolve(work)
+    .then((result) => sendResponse(result || { ok: false }))
+    .catch((error) => sendResponse({ ok: false, error: String(error) }));
+  return true;
+});
+
+if (chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "sync" || !changes[SETTINGS_KEY] || !cacheService) return;
+    const settings = changes[SETTINGS_KEY].newValue;
+    cacheService.setCacheSettings(settings && settings.cache);
   });
 }
-
-chrome.runtime.onMessage.addListener((message, sender) => {
-  if (!message || message.type !== "bte:cacheCompact") return false;
-  if (sender && sender.id && sender.id !== chrome.runtime.id) return false;
-  const host = typeof window !== "undefined" ? window : globalThis;
-  const store = host.BTE && host.BTE.CacheStore;
-  if (store) startCacheCompaction(store);
-  return false;
-});
 
 // After an update, pages that were already open lost their connection to the extension:
 // load the new version into them so they keep translating without a reload.
