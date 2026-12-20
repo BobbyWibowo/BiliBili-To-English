@@ -1521,24 +1521,40 @@
       }
 
       if (cacheCandidates.length) {
-        const persistentHits = await this.fetchPersistentEntries(
-          cacheCandidates.map((candidate) => candidate.primaryKey)
-        );
+        const requestedKeys = [];
+        for (const candidate of cacheCandidates) {
+          for (const engineName of engineChain) {
+            requestedKeys.push(
+              this.buildKey(engineName, sourceLanguage, targetLanguage, candidate.prepared)
+            );
+          }
+        }
+        const persistentHits = await this.fetchPersistentEntries(requestedKeys);
         for (const candidate of cacheCandidates) {
           const { index, normalizedRaw, prepared, primaryKey } = candidate;
           let cacheHit = false;
           for (let chainIndex = 0; chainIndex < engineChain.length; chainIndex += 1) {
             const engineName = engineChain[chainIndex];
+            const key =
+              chainIndex === 0
+                ? primaryKey
+                : this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
             let cached;
             if (chainIndex === 0) {
-              const backgroundEntry = persistentHits.get(primaryKey);
+              const backgroundEntry = persistentHits.get(key);
               if (backgroundEntry) {
-                this.memoryCache.set(primaryKey, backgroundEntry);
-                cached = this.repairCachedCase(primaryKey, backgroundEntry);
+                this.memoryCache.set(key, backgroundEntry);
+                cached = this.repairCachedCase(key, backgroundEntry);
               }
             } else {
-              const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
               cached = this.lookupSessionCache(key);
+              if (cached === undefined) {
+                const backgroundEntry = persistentHits.get(key);
+                if (backgroundEntry) {
+                  this.memoryCache.set(key, backgroundEntry);
+                  cached = this.repairCachedCase(key, backgroundEntry);
+                }
+              }
             }
             if (cached === NEGATIVE_CACHE_SENTINEL) {
               if (chainIndex === 0) {
