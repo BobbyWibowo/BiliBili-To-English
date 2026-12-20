@@ -98,6 +98,10 @@
   const AREA_RANK = { page: 0, captions: 1, danmaku: 2, dynamic: 3, comments: 4 };
   const ANY_AREA_SELECTOR = AREA_ORDER.map((area) => AREA_COMBINED_SELECTORS[area]).join(",");
   const OWNED_SELECTOR = "[data-bte-owned='1']";
+  // Dynamic-feed hot-search links omit title attributes by default. When translation is
+  // enabled, synthesize the title from the link's immediate .text child so the existing
+  // title-attribute translation path can expose a translated tooltip on hover.
+  const TRENDING_ANCHOR_SELECTOR = ".bili-dyn-search-trendings .trending-list .trending";
   const DANMAKU_MIN_GAP_MS = 1000;
   const DANMAKU_MAX_WAIT_MS = 5000;
   const DANMAKU_MAX_BATCH = 60;
@@ -180,6 +184,7 @@
       this.attrJobs = [];
       this.textState = new Map();
       this.attrState = new Map();
+      this.syntheticTrendingTitles = new WeakMap();
       this.commentPoll = null;
       this.rescanPoll = null;
       this.stylesInjected = false;
@@ -415,7 +420,10 @@
           const original = bucket.original[attr];
           if (original === undefined) return;
           const current = element.getAttribute(attr);
-          if (bucket.applied[attr] && current === bucket.applied[attr] && current !== original) {
+          if (attr === "title" && this.syntheticTrendingTitles.has(element)) {
+            element.removeAttribute("title");
+            this.syntheticTrendingTitles.delete(element);
+          } else if (bucket.applied[attr] && current === bucket.applied[attr] && current !== original) {
             element.setAttribute(attr, original);
           }
           bucket.applied[attr] = "";
@@ -1008,6 +1016,11 @@
         if (!element || !element.isConnected) return;
         const originals = bucket.original || {};
         Object.keys(originals).forEach((attr) => {
+          if (attr === "title" && this.syntheticTrendingTitles.has(element)) {
+            element.removeAttribute("title");
+            this.syntheticTrendingTitles.delete(element);
+            return;
+          }
           if (originals[attr] !== undefined) {
             element.setAttribute(attr, originals[attr]);
           }
@@ -1810,7 +1823,9 @@
         state.original = liveValue;
       }
       const source = (state.original || "").trim();
-      if (!source || this.shouldSkipText(source, node.parentElement)) return;
+      if (!source) return;
+      this.syncTrendingAnchorTitle(node);
+      if (this.shouldSkipText(source, node.parentElement)) return;
       const language = this.settings.targetLanguage;
 
       if (
@@ -1910,14 +1925,66 @@
       return this.attrState.get(element);
     }
 
+    isTrendingAnchor(element) {
+      if (!element || !element.matches) return false;
+      try {
+        return element.matches(TRENDING_ANCHOR_SELECTOR);
+      } catch (_error) {
+        return false;
+      }
+    }
+
+    ensureTrendingAnchorTitle(element) {
+      if (!this.isTrendingAnchor(element)) return;
+      const textChild = Array.from(element.children || []).find(
+        (child) => child.classList && child.classList.contains("text")
+      );
+      if (!textChild) return;
+      const textNode = Array.from(textChild.childNodes || []).find(
+        (child) => child.nodeType === Node.TEXT_NODE && (child.nodeValue || "").trim()
+      );
+      const state = textNode ? this.textState.get(textNode) : null;
+      const source = String((state && state.original) || textChild.textContent || "").trim();
+      if (!source) return;
+      const existing = element.getAttribute("title");
+      const tracked = this.syntheticTrendingTitles.get(element);
+      // Preserve a title the site supplied itself; only synthesize/update our own title.
+      if (existing !== null && tracked === undefined) return;
+      if (tracked === source) return;
+      element.setAttribute("title", source);
+      this.syntheticTrendingTitles.set(element, source);
+      const bucket = this.attrState.get(element);
+      if (bucket && bucket.original && bucket.original.title !== undefined) {
+        bucket.original.title = source;
+        bucket.applied.title = "";
+        bucket.inflight.title = "";
+        bucket.requestIds.title = (bucket.requestIds.title || 0) + 1;
+        bucket.lastSource.title = "";
+        bucket.lastLanguage.title = "";
+        bucket.lastRevision.title = 0;
+      }
+    }
+
+    syncTrendingAnchorTitle(node) {
+      const parent = node && node.parentElement;
+      if (!parent) return;
+      const textChild = parent.classList?.contains("text") ? parent : parent.closest?.(".text");
+      if (!textChild) return;
+      const anchor = textChild.parentElement;
+      if (!anchor || !this.isTrendingAnchor(anchor)) return;
+      this.processAttributes(anchor);
+    }
+
     processAttributes(element) {
       if (!element || element.nodeType !== Node.ELEMENT_NODE) return;
-      if (!ATTRS.some((attr) => element.hasAttribute(attr))) return;
+      const isTrending = this.isTrendingAnchor(element);
+      if (!isTrending && !ATTRS.some((attr) => element.hasAttribute(attr))) return;
       if (!this.canRun()) return;
       if (!element.isConnected) return;
       if (this.shouldSkipElement(element)) return;
       const area = this.detectArea(element);
       if (!this.isAreaEnabled(area)) return;
+      if (isTrending) this.ensureTrendingAnchorTitle(element);
       const bucket = this.ensureAttrState(element);
       const titleCase = this.isLikelyTagElement(element);
       ATTRS.forEach((attr) => {
