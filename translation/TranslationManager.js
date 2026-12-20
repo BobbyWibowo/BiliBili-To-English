@@ -241,8 +241,10 @@
       // usernames, emoji) is not an engine failure. Recording it as one made the popup report
       // "Google Translate is unavailable / reason: failed" while Google was working fine.
       if (!anyTranslated && !threw) return;
-      const active = anyTranslated ? (usedEngineBatch.find((engine) => engine) || primaryEngine) : null;
-      const fellBack = !!(anyTranslated && active && active !== primaryEngine);
+      const usedEngines = anyTranslated ? usedEngineBatch.filter(Boolean) : [];
+      const fallbackEngine = usedEngines.find((engine) => engine !== primaryEngine) || null;
+      const active = anyTranslated ? (fallbackEngine || usedEngines[0] || primaryEngine) : null;
+      const fellBack = !!(anyTranslated && fallbackEngine);
       let reason = null;
       if (fellBack || !anyTranslated) {
         const engine = this.engines[primaryEngine];
@@ -949,7 +951,7 @@
       if (!force && now - this._lastSessionSweep < 1000) return;
       this._lastSessionSweep = now;
       for (const [key, entry] of this.sessionCache) {
-        if (now - entry.at > this.SESSION_TTL_MS) {
+        if (now - entry.at > this.SESSION_TTL_MS || (entry.expiresAt && entry.expiresAt <= now)) {
           this.sessionBytes -= entry.bytes;
           this.sessionCache.delete(key);
         }
@@ -985,10 +987,16 @@
     lookupSessionCache(key) {
       const sessionEntry = this.sessionCache.get(key);
       if (sessionEntry === undefined) return undefined;
-      if (Date.now() - sessionEntry.at <= this.SESSION_TTL_MS) return sessionEntry.value;
-      this.sessionBytes -= sessionEntry.bytes;
-      this.sessionCache.delete(key);
-      return undefined;
+      const now = Date.now();
+      if (
+        (sessionEntry.expiresAt && sessionEntry.expiresAt <= now) ||
+        now - sessionEntry.at > this.SESSION_TTL_MS
+      ) {
+        this.sessionBytes -= sessionEntry.bytes;
+        this.sessionCache.delete(key);
+        return undefined;
+      }
+      return sessionEntry.value;
     }
 
     lookupCache(key) {
@@ -1069,17 +1077,22 @@
         this.sessionBytes -= priorSession.bytes;
         this.sessionCache.delete(key);
       }
-      this.sessionCache.set(key, { value, at: Date.now(), bytes });
+      const now = Date.now();
+      const isNegative = value === NEGATIVE_CACHE_SENTINEL;
+      this.sessionCache.set(key, {
+        value,
+        at: now,
+        bytes,
+        expiresAt: isNegative ? now + NEGATIVE_CACHE_TTL_MS : 0,
+      });
       this.sessionBytes += bytes;
       this.pruneSessionCache();
       if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) return;
       const existing = this.persistentCache.get(key);
-      const isNegative = value === NEGATIVE_CACHE_SENTINEL;
       if (!existing && !isNegative) {
         const area = options && options.area;
         if (!this.isWorthPersisting(this._keyText(key), area)) return;
       }
-      const now = Date.now();
       const entry = {
         value,
         updatedAt: now,
@@ -1424,7 +1437,8 @@
         const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
         const cached = chainIndex === 0 ? this.lookupCache(key) : this.lookupSessionCache(key);
         if (cached === NEGATIVE_CACHE_SENTINEL) {
-          return this.buildResult(null, engineName, true);
+          if (chainIndex === 0) return this.buildResult(null, engineName, true);
+          continue;
         }
         if (cached !== undefined) {
           return this.buildResult(cached, engineName, true);
@@ -1535,8 +1549,11 @@
           const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
           const cached = chainIndex === 0 ? this.lookupCache(key) : this.lookupSessionCache(key);
           if (cached === NEGATIVE_CACHE_SENTINEL) {
-            cacheHit = true;
-            break;
+            if (chainIndex === 0) {
+              cacheHit = true;
+              break;
+            }
+            continue;
           }
           if (cached !== undefined) {
             results[index] = this.buildResult(cached, engineName, true);
@@ -1557,8 +1574,10 @@
         if (this.isBackingOff(key)) continue;
         if (this.pending.has(key)) {
           waits.push(
-            this.pending.get(key).then((value) => {
-              results[index] = this.buildResult(value, primaryEngine, true);
+            this.pending.get(key).then((entry) => {
+              const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+              const engine = entry && entry.engine ? entry.engine : primaryEngine;
+              results[index] = this.buildResult(value, engine, false);
               if (value) this.rememberKnownTranslated(value, targetLanguage);
             })
           );
@@ -1590,8 +1609,10 @@
         deferredByKey.set(item.key, deferred);
         item.indexes.forEach((index) => {
           waits.push(
-            wrapped.then((value) => {
-              results[index] = this.buildResult(value, primaryEngine, false);
+            wrapped.then((entry) => {
+              const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+              const engine = entry && entry.engine ? entry.engine : primaryEngine;
+              results[index] = this.buildResult(value, engine, false);
               if (value) this.rememberKnownTranslated(value, targetLanguage);
             })
           );
@@ -1719,7 +1740,10 @@
               engine: usedEngine || primaryEngine,
             });
           }
-          deferredByKey.get(item.key).resolve(normalized);
+          deferredByKey.get(item.key).resolve({
+            value: normalized,
+            engine: usedEngine || primaryEngine,
+          });
         });
       });
       const concurrency = primaryEngine === "deepl" ? 2 : this.maxConcurrentBatches;
