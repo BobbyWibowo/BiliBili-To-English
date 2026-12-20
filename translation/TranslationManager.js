@@ -639,8 +639,12 @@
         .trim();
 
       const abbreviation = /(?:\b(?:[A-Za-z]\.){1,3}|\b(?:vs|etc|approx|ep|vol|no|mr|mrs|ms|dr|st|feat|ft)\.)\s+$/i;
+      const abbreviationWindow = 32;
       out = out.replace(/([.!?]\s+|\n)([a-z])/g, (m, lead, ch, offset) => {
-        if (lead.charAt(0) === "." && abbreviation.test(out.slice(0, offset + lead.length))) return m;
+        if (lead.charAt(0) === ".") {
+          const prefix = out.slice(Math.max(0, offset - abbreviationWindow), offset + lead.length);
+          if (abbreviation.test(prefix)) return m;
+        }
         return lead + ch.toUpperCase();
       });
 
