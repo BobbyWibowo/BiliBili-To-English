@@ -1614,47 +1614,74 @@
           batchThrewHard = true;
           batchError = error;
         }
+        const tokenRetryFailed = new Array(batch.length).fill(false);
+        const retryRequests = [];
         for (let index = 0; index < batch.length; index += 1) {
           const raw = translatedBatch[index];
           if (typeof raw !== "string" || !raw) continue;
           if (!this.hasMissingGlossaryTokens(batch[index].text, raw)) continue;
           const directText = this.restoreGlossaryText(batch[index].text);
-          if (!directText || directText === batch[index].text) continue;
-          const retry = await this.translateBatchWithFallback(engineChain, [directText], {
-            targetLanguage,
-            sourceLanguage,
-            priority: options?.priority,
-          });
-          if (retry.values[0]) {
-            translatedBatch[index] = retry.values[0];
-            usedEngineBatch[index] = retry.usedEngine[0] || primaryEngine;
+          if (!directText || directText === batch[index].text) {
+            translatedBatch[index] = null;
+            tokenRetryFailed[index] = true;
+            continue;
           }
+          retryRequests.push({ index, text: directText });
+        }
+        let retryThrew = false;
+        let retryThrewHard = false;
+        let retryError = null;
+        let retryErrorEngine = null;
+        if (retryRequests.length) {
+          const retry = await this.translateBatchWithFallback(
+            engineChain,
+            retryRequests.map((request) => request.text),
+            {
+              targetLanguage,
+              sourceLanguage,
+              priority: options?.priority,
+            }
+          );
+          retryRequests.forEach((request, retryIndex) => {
+            const value = retry.values[retryIndex];
+            if (value) {
+              translatedBatch[request.index] = value;
+              usedEngineBatch[request.index] = retry.usedEngine[retryIndex] || primaryEngine;
+            } else {
+              translatedBatch[request.index] = null;
+              tokenRetryFailed[request.index] = true;
+            }
+          });
           if (retry.threw) {
-            batchThrew = true;
-            batchThrewHard = batchThrewHard || !!retry.threwHard;
-            batchError = retry.lastError || batchError;
-            batchErrorEngine = retry.lastErrorEngine || batchErrorEngine;
+            retryThrew = true;
+            retryThrewHard = !!retry.threwHard;
+            retryError = retry.lastError || null;
+            retryErrorEngine = retry.lastErrorEngine || null;
           }
         }
         const anyTranslated = translatedBatch.some(Boolean);
-        this._recordEngineStatus(primaryEngine, usedEngineBatch, anyTranslated, batchThrew);
+        const threwAny = batchThrew || retryThrew;
+        const threwHardAny = batchThrewHard || retryThrewHard;
+        const errorAny = retryError || batchError;
+        const errorEngineAny = retryErrorEngine || batchErrorEngine;
+        this._recordEngineStatus(primaryEngine, usedEngineBatch, anyTranslated, threwAny);
         if (anyTranslated) {
           this._failStreak = 0;
-          this.notifyStatus(batchThrew && !batchThrewHard ? "busy" : "ok");
-        } else if (batchThrewHard) {
+          this.notifyStatus(threwAny && !threwHardAny ? "busy" : "ok");
+        } else if (threwHardAny) {
           this._failStreak += 1;
           if (this._failStreak >= this._statusErrorThreshold) {
             this.notifyStatus("error");
           }
-        } else if (batchThrew) {
+        } else if (threwAny) {
           this.notifyStatus("busy");
         }
-        if (!anyTranslated && batchThrew && batchError) {
-          this._warnEngineThrottled(batchErrorEngine || "translation", batchError);
+        if (!anyTranslated && threwAny && errorAny) {
+          this._warnEngineThrottled(errorEngineAny || "translation", errorAny);
         }
         const shoutedBatch = this.batchShouted(translatedBatch, batch);
         batch.forEach((item, index) => {
-          let raw = translatedBatch[index];
+          let raw = tokenRetryFailed[index] ? null : translatedBatch[index];
           if (shoutedBatch && typeof raw === "string") raw = this.repairShouting(item.text, raw, true);
           const normalized = this.postprocessTranslationText(raw, item.text, options);
           const usedEngine = usedEngineBatch[index] || primaryEngine;
@@ -1665,6 +1692,8 @@
                 : this.buildKey(usedEngine, sourceLanguage, targetLanguage, item.text);
             this.storeCache(cacheKey, normalized, undefined, { area: options && options.area });
             this.failureBackoff.delete(item.key);
+          } else if (tokenRetryFailed[index]) {
+            this.noteFailure(item.key);
           } else if (!batchThrew) {
             this.storeNegativeCache(item.key);
           } else {
