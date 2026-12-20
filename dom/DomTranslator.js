@@ -1173,6 +1173,9 @@
       if (!this.canRun()) return;
       mutations.forEach((mutation) => {
         if (mutation.type === "childList") {
+          if (mutation.removedNodes && mutation.removedNodes.length) {
+            this.pruneStateMaps();
+          }
           mutation.addedNodes.forEach((node) => {
             if (this.isCreatorRoute() && this.creatorLayoutReady && this.isMicroRootCandidate(node)) {
               this.beginCreatorLayoutGate();
@@ -1511,6 +1514,12 @@
       });
       this.timestampState.forEach((_state, element) => {
         if (!element || !element.isConnected) this.timestampState.delete(element);
+      });
+      this.spacingNodes.forEach((node) => {
+        if (!node || !node.isConnected) this.spacingNodes.delete(node);
+      });
+      this.spacingParents.forEach((parent) => {
+        if (!parent || !parent.isConnected) this.spacingParents.delete(parent);
       });
       // An observer keeps its root alive: let go of comment threads the page has removed.
       this.observers.forEach((observer, root) => {
@@ -2237,7 +2246,10 @@
       if (!this.canRun()) return;
       try {
         this.timestampState.forEach((state, el) => {
-          if (!el || !el.isConnected) return;
+          if (!el || !el.isConnected) {
+            this.timestampState.delete(el);
+            return;
+          }
           if (this.isExcludedElement(el)) {
             if (state.applied && el.textContent === state.applied) el.textContent = state.original;
             this.timestampState.delete(el);
@@ -2646,6 +2658,10 @@
         return;
       }
       this.spacingParents.forEach((parent) => {
+        if (!parent || !parent.isConnected) {
+          this.spacingParents.delete(parent);
+          return;
+        }
         this.enforceSiblingSpacing(parent);
       });
       if (withForced) {
