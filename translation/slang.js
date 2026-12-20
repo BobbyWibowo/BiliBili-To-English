@@ -76,6 +76,30 @@
 
   const LAUGH = { en: "Hahaha", fr: "Hahaha", es: "Jajaja", pt: "Kkkkk", id: "Wkwkwk", vi: "Hahaha", ru: "Ахаха", ja: "www", ko: "ㅋㅋㅋ", th: "555" };
   const TRAILING = /[\s!！。.~～?？…]+$/;
+  const OUTER_PAIRS = [
+    ["（", "）"],
+    ["(", ")"],
+    ["「", "」"],
+    ["『", "』"],
+    ["《", "》"],
+    ["【", "】"],
+    ["[", "]"],
+    ["“", "”"],
+    ['"', '"'],
+    ["‘", "’"],
+    ["'", "'"],
+  ];
+
+  function stripEnvelope(text) {
+    let out = String(text || "").trim().replace(TRAILING, "");
+    for (const [left, right] of OUTER_PAIRS) {
+      if (out.length > left.length + right.length && out.startsWith(left) && out.endsWith(right)) {
+        out = out.slice(left.length, -right.length).trim().replace(TRAILING, "");
+        break;
+      }
+    }
+    return out;
+  }
 
   function base(lang) {
     return String(lang || "en").toLowerCase().split(/[-_]/)[0];
@@ -88,7 +112,7 @@
   function line(text, lang, area) {
     const raw = String(text || "").trim();
     if (!raw || raw.length > 12) return null;
-    const t = raw.replace(TRAILING, "");
+    const t = stripEnvelope(raw);
     const target = base(lang);
     if (/^(哈){2,}$|^(哈|呵|嘿|嘻){3,}$/.test(t)) return LAUGH[target] || null;
     if (target !== "en" || !CHAT_AREAS.has(area)) return null;

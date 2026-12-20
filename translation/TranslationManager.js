@@ -505,6 +505,13 @@
       return this.postprocessTranslationText(prepared, normalizedRaw, options) || prepared;
     }
 
+    getChatSlangLine(normalizedRaw, targetLanguage, options) {
+      if (!ROOT.Slang || typeof ROOT.Slang.line !== "function") return null;
+      const area = options && options.area;
+      if (area !== "comments" && area !== "danmaku") return null;
+      return ROOT.Slang.line(normalizedRaw, this.resolveTargetLanguage(targetLanguage), area) || null;
+    }
+
     localAnswer(normalizedRaw, targetLanguage, area) {
       const counted = this.localizeCountOnly(normalizedRaw, targetLanguage);
       if (counted) return counted;
@@ -1413,6 +1420,8 @@
       const normalizedRaw = this.normalizeText(raw);
       if (!normalizedRaw) return this.buildResult(null, null, false);
       const targetLanguage = this.resolveTargetLanguage(options && options.targetLanguage);
+      const chatSlang = this.getChatSlangLine(normalizedRaw, targetLanguage, options);
+      if (chatSlang) return this.buildResult(chatSlang, "local", false);
       const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage, options);
       if (glossaryHit) return this.buildResult(glossaryHit, "glossary", false);
       const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
@@ -1489,6 +1498,14 @@
         const raw = typeof texts[index] === "string" ? texts[index] : "";
         const normalizedRaw = this.normalizeText(raw);
         if (!normalizedRaw) continue;
+        const chatSlang = this.getChatSlangLine(normalizedRaw, targetLanguage, options);
+        if (chatSlang) {
+          results[index] = this.buildResult(chatSlang, "local", false);
+          if (typeof options?.onPartial === "function") {
+            options.onPartial({ source: normalizedRaw, translation: chatSlang, engine: "local" });
+          }
+          continue;
+        }
         const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage, options);
         if (glossaryHit) {
           results[index] = this.buildResult(glossaryHit, "glossary", false);
