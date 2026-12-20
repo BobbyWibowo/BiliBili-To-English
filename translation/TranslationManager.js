@@ -922,7 +922,10 @@
       return entry.expiresAt <= Date.now();
     }
 
-    _entryBytes(key, value) {
+    _entryBytes(key, value, entry) {
+      if (ROOT.CacheStore && typeof ROOT.CacheStore.entryBytes === "function") {
+        return ROOT.CacheStore.entryBytes(key, value, entry);
+      }
       return (String(key).length + String(value).length) * 2 + 48;
     }
 

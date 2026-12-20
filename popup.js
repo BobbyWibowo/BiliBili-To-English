@@ -89,6 +89,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const localVersion = chrome?.runtime?.getManifest?.().version || "0.0.0";
   let latestVersionTag = "";
   let lastCacheBytes = 0;
+  let lastCacheCount = 0;
+  let lastCacheMaxEntries = 10000;
+  let lastCacheMaxBytes = 10 * 1024 * 1024;
   els.appVersion.textContent = `v${localVersion}`;
 
   const BILINGUAL_AREAS = ["page", "comments", "dynamic", "danmaku", "captions"];
@@ -581,7 +584,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!Number.isFinite(n) || n <= 0) return `0 ${KB}`;
     if (n < 1024) return `${n} ${B}`;
     if (n < 1024 * 1024) return `${Math.round(n / 1024)} ${KB}`;
-    return `${(n / (1024 * 1024)).toFixed(1)} ${MB}`;
+    return `${(n / (1024 * 1024)).toFixed(1).replace(/\.0$/, "")} ${MB}`;
+  }
+
+  function renderCacheUsage() {
+    if (els.cacheCount) {
+      els.cacheCount.textContent = `${lastCacheCount.toLocaleString()} / ${lastCacheMaxEntries.toLocaleString()}`;
+    }
+    if (els.cacheSize) {
+      els.cacheSize.textContent = `${formatBytes(lastCacheBytes)} / ${formatBytes(lastCacheMaxBytes)}`;
+    }
   }
 
   function versionLabel(v) {
@@ -664,7 +676,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     buildEngineDropdown();
     els.appVersion.textContent = versionLabel(localVersion);
     if (els.verNew && latestVersionTag) els.verNew.textContent = versionLabel(latestVersionTag);
-    if (els.cacheSize) els.cacheSize.textContent = formatBytes(lastCacheBytes);
+    if (els.cacheSize) renderCacheUsage();
     if (els.installSource) els.installSource.textContent = installSourceLabel();
     if (settings) setEngineDropdown(settings.engine || "auto");
     if (lastReleaseTag) applyUpdateUI(lastReleaseTag);
@@ -921,10 +933,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function refreshCacheCount() {
     if (!els.cacheCount) return;
     const response = await sendRuntimeMessage({ type: "bte:cacheStats" });
-    const { count, bytes } = response && response.ok ? response : { count: 0, bytes: 0 };
-    els.cacheCount.textContent = count.toLocaleString();
-    lastCacheBytes = bytes;
-    if (els.cacheSize) els.cacheSize.textContent = formatBytes(bytes);
+    const stats = response && response.ok ? response : {};
+    lastCacheCount = Number.isFinite(stats.count) ? stats.count : 0;
+    lastCacheBytes = Number.isFinite(stats.bytes) ? stats.bytes : 0;
+    lastCacheMaxEntries = Number.isFinite(stats.maxEntries) ? stats.maxEntries : 10000;
+    lastCacheMaxBytes = Number.isFinite(stats.maxBytes) ? stats.maxBytes : 10 * 1024 * 1024;
+    renderCacheUsage();
   }
 
   buildLanguageSelect();
@@ -1089,9 +1103,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.clearCacheBtn.addEventListener("click", async () => {
     await sendRuntimeMessage({ type: "bte:cacheClear" });
     sendToBiliTabs({ type: "bte:clearCache" });
-    if (els.cacheCount) els.cacheCount.textContent = "0";
+    lastCacheCount = 0;
     lastCacheBytes = 0;
-    if (els.cacheSize) els.cacheSize.textContent = formatBytes(0);
+    renderCacheUsage();
     showHint(I18N.hintCacheCleared || "Cache cleared");
   });
 

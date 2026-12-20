@@ -370,9 +370,15 @@
         if (!entry || entry.value == null || entry.value === NEGATIVE) return;
         if (entry.expiresAt && entry.expiresAt <= now) return;
         count += 1;
-        bytes += store ? store.entryBytes(key, entry.value) : 0;
+        bytes += store ? store.entryBytes(key, entry.value, entry) : 0;
       });
-      return { ok: true, count, bytes };
+      return {
+        ok: true,
+        count,
+        bytes,
+        maxEntries: this.maxEntries,
+        maxBytes: this.maxBytes,
+      };
     }
   }
 

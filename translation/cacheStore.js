@@ -62,8 +62,24 @@
     return String(key).startsWith(`${CACHE_VERSION}::`);
   }
 
-  function entryBytes(key, value) {
-    return (String(key).length + String(value == null ? "" : value).length) * 2 + 48;
+  const encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+
+  function jsonBytes(value) {
+    const text = JSON.stringify(value);
+    if (encoder) return encoder.encode(text).length;
+    return text.length * 2;
+  }
+
+  function entryBytes(key, value, entry) {
+    return (
+      jsonBytes([
+        String(key),
+        value == null ? "" : String(value),
+        (entry && entry.updatedAt) || 0,
+        (entry && entry.expiresAt) || 0,
+        (entry && entry.hits) || 0,
+      ]) + 1
+    );
   }
 
   function mergeEntry(map, key, entry) {
@@ -143,7 +159,7 @@
         noteRemoved(key);
         return;
       }
-      total += entryBytes(key, entry.value);
+      total += entryBytes(key, entry.value, entry);
     });
     const byteBudget =
       Number.isFinite(maxBytes) && maxBytes > 64 * 1024 ? maxBytes : DEFAULT_MAX_BYTES;
@@ -163,7 +179,7 @@
       const entriesDone = !overEntries || entries.size <= targetEntries;
       if (bytesDone && entriesDone) break;
       if (entries.size <= 1 && total <= byteBudget && entries.size <= entryBudget) break;
-      total -= entryBytes(key, entry.value);
+      total -= entryBytes(key, entry.value, entry);
       entries.delete(key);
       noteRemoved(key);
     }
@@ -200,7 +216,7 @@
     entries.forEach((entry, key) => {
       if (!entry || entry.value === NEGATIVE) return;
       count += 1;
-      bytes += entryBytes(key, entry.value);
+      bytes += entryBytes(key, entry.value, entry);
     });
     return { count, bytes };
   }
