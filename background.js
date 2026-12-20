@@ -76,22 +76,37 @@ if (chrome.commands && chrome.commands.onCommand) {
 }
 
 let cacheCompaction = null;
+let cacheCompactionPending = false;
+
+function runCacheCompaction(store) {
+  return new Promise((resolve) => chrome.storage.sync.get(SETTINGS_KEY, resolve))
+    .then((data) => {
+      const cache = data && data[SETTINGS_KEY] && data[SETTINGS_KEY].cache;
+      return store.compact(cache && cache.maxBytes, cache && cache.maxEntries);
+    })
+    .catch(() => {});
+}
+
+function startCacheCompaction(store) {
+  if (cacheCompaction) {
+    cacheCompactionPending = true;
+    return;
+  }
+  cacheCompaction = runCacheCompaction(store).finally(() => {
+    cacheCompaction = null;
+    if (cacheCompactionPending) {
+      cacheCompactionPending = false;
+      startCacheCompaction(store);
+    }
+  });
+}
+
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (!message || message.type !== "bte:cacheCompact") return false;
   if (sender && sender.id && sender.id !== chrome.runtime.id) return false;
   const host = typeof window !== "undefined" ? window : globalThis;
   const store = host.BTE && host.BTE.CacheStore;
-  if (store && !cacheCompaction) {
-    cacheCompaction = new Promise((resolve) => chrome.storage.sync.get(SETTINGS_KEY, resolve))
-      .then((data) => {
-        const cache = data && data[SETTINGS_KEY] && data[SETTINGS_KEY].cache;
-        return store.compact(cache && cache.maxBytes, cache && cache.maxEntries);
-      })
-      .catch(() => {})
-      .finally(() => {
-        cacheCompaction = null;
-      });
-  }
+  if (store) startCacheCompaction(store);
   return false;
 });
 

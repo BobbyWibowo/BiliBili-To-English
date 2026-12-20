@@ -111,12 +111,16 @@
     return decodeAll((await getAll()) || {});
   }
 
-  function prune(entries, maxBytes, maxEntries) {
+  function prune(entries, maxBytes, maxEntries, removed) {
     const now = Date.now();
     let total = 0;
+    const noteRemoved = (key) => {
+      if (removed && typeof removed.push === "function") removed.push(key);
+    };
     entries.forEach((entry, key) => {
       if (!entry || (entry.expiresAt && entry.expiresAt <= now)) {
         entries.delete(key);
+        noteRemoved(key);
         return;
       }
       total += entryBytes(key, entry.value);
@@ -141,6 +145,7 @@
       if (entries.size <= 1 && total <= byteBudget && entries.size <= entryBudget) break;
       total -= entryBytes(key, entry.value);
       entries.delete(key);
+      noteRemoved(key);
     }
     return total;
   }

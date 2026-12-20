@@ -982,14 +982,18 @@
           this.sessionCache.delete(key);
         }
       }
+      let removedPersistent = false;
       this.persistentCache.forEach((entry, key) => {
         if (matches(key)) return;
         this.persistBytes -= this._entryBytes(key, entry && entry.value);
         this.persistentCache.delete(key);
+        this.sessionLog.delete(key);
+        removedPersistent = true;
       });
       if (this.persistBytes < 0) this.persistBytes = 0;
       this.memoryCache.clear();
       this.schedulePersist();
+      if (removedPersistent) requestCacheCompaction();
     }
 
     lookupSessionCache(key) {
@@ -1014,13 +1018,11 @@
       const memoryHit = this.memoryCache.get(key);
       if (memoryHit !== undefined) {
         if (this.isExpired(memoryHit)) {
-          this.memoryCache.delete(key);
-          this.persistentCache.delete(key);
+          this.deletePersistentEntry(key);
           return undefined;
         }
         if (memoryHit.value == null) {
-          this.memoryCache.delete(key);
-          this.persistentCache.delete(key);
+          this.deletePersistentEntry(key);
           return undefined;
         }
         memoryHit.updatedAt = Date.now();
@@ -1033,11 +1035,11 @@
       }
       const persistentHit = this.persistentCache.get(key);
       if (this.isExpired(persistentHit)) {
-        this.persistentCache.delete(key);
+        this.deletePersistentEntry(key);
         return undefined;
       }
       if (persistentHit.value == null) {
-        this.persistentCache.delete(key);
+        this.deletePersistentEntry(key);
         return undefined;
       }
       persistentHit.updatedAt = Date.now();
@@ -1142,14 +1144,32 @@
       this.storeCache(key, NEGATIVE_CACHE_SENTINEL, NEGATIVE_CACHE_TTL_MS);
     }
 
+    deletePersistentEntry(key) {
+      const entry = this.persistentCache.get(key);
+      this.memoryCache.delete(key);
+      this.sessionLog.delete(key);
+      if (!entry) return false;
+      this.persistentCache.delete(key);
+      this.persistBytes -= this._entryBytes(key, entry.value);
+      if (this.persistBytes < 0) this.persistBytes = 0;
+      requestCacheCompaction();
+      return true;
+    }
+
     prunePersistentCache() {
       if (!ROOT.CacheStore) return;
       const cacheSettings = (this.settings && this.settings.cache) || {};
+      const removed = [];
       this.persistBytes = ROOT.CacheStore.prune(
         this.persistentCache,
         cacheSettings.maxBytes,
-        cacheSettings.maxEntries
+        cacheSettings.maxEntries,
+        removed
       );
+      if (removed.length) {
+        for (const key of removed) this.sessionLog.delete(key);
+        requestCacheCompaction();
+      }
       if (this.memoryCache && this.memoryCache.map) {
         for (const key of Array.from(this.memoryCache.map.keys())) {
           if (!this.persistentCache.has(key)) this.memoryCache.delete(key);
