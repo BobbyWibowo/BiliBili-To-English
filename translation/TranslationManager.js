@@ -675,10 +675,12 @@
       let upper = 0;
       let sourceUpper = 0;
       (outputs || []).forEach((out, i) => {
-        const found = String(out || "").match(/[A-Za-z]/g) || [];
+        const found = this.stripGlossaryTokens(out).match(/[A-Za-z]/g) || [];
         letters += found.length;
         upper += found.filter((c) => c <= "Z").length;
-        sourceUpper += (String((items[i] && items[i].text) || "").match(/[A-Z]/g) || []).length;
+        sourceUpper += (
+          this.stripGlossaryTokens(items[i] && items[i].text).match(/[A-Z]/g) || []
+        ).length;
       });
       return letters >= 8 && upper / letters >= 0.9 && sourceUpper < upper / 4;
     }
@@ -686,18 +688,21 @@
     repairShouting(input, output, force) {
       if (!output || !/[A-Z]{2}/.test(output)) return output;
       if (force) {
-        const keepAll = new Set((String(input || "").match(/[A-Z][A-Z0-9]+/g) || []).map((w) => w.toLowerCase()));
+        const keepAll = new Set(
+          (this.stripGlossaryTokens(input).match(/[A-Z][A-Z0-9]+/g) || []).map((w) => w.toLowerCase())
+        );
         const lowered = String(output).toLowerCase().replace(/[a-z][a-z0-9]*/g, (w) => (keepAll.has(w) ? w.toUpperCase() : w));
         return lowered.replace(/\bi(?=\b|'(?:m|ll|ve|d)\b)/g, "I").replace(/(^\s*|[.!?…]\s+|\n\s*)([a-z])/g, (_m, lead, ch) => lead + ch.toUpperCase());
       }
-      if (!/[A-Z]{3}/.test(output)) return output;
-      const src = String(input || "");
+      if (!/[A-Z]{3}/.test(this.stripGlossaryTokens(output))) return output;
+      const src = this.stripGlossaryTokens(input);
       const srcLetters = src.match(/[A-Za-z]/g) || [];
       if (srcLetters.length >= 6 && srcLetters.filter((c) => c <= "Z").length / srcLetters.length >= 0.8) return output;
       const keep = new Set((src.match(/[A-Z][A-Z0-9]+/g) || []).map((w) => w.toLowerCase()));
       return String(output).split("\n").map((line) => {
-        const letters = line.match(/[A-Za-z]/g) || [];
-        const words = line.match(/[A-Za-z]+/g) || [];
+        const cleanLine = this.stripGlossaryTokens(line);
+        const letters = cleanLine.match(/[A-Za-z]/g) || [];
+        const words = cleanLine.match(/[A-Za-z]+/g) || [];
         if (letters.length < 6 || words.length < 2) return line;
         if (letters.filter((c) => c <= "Z").length / letters.length < 0.8) return line;
         return line
@@ -765,6 +770,13 @@
     restoreGlossaryText(text) {
       if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.restore !== "function") return text;
       return ROOT.GenshinGlossary.restore(text);
+    }
+
+    stripGlossaryTokens(text) {
+      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.stripProtectedTokens !== "function") {
+        return String(text || "");
+      }
+      return ROOT.GenshinGlossary.stripProtectedTokens(text);
     }
 
     hasMissingGlossaryTokens(source, translated) {

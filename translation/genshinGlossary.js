@@ -557,6 +557,10 @@
     );
   }
 
+  function stripProtectedTokens(text) {
+    return String(text || "").replace(PROTECTED_TOKEN_RE, " ");
+  }
+
   function missingTokens(source, output) {
     const expected = tokensIn(source);
     if (!expected.size) return false;
@@ -579,6 +583,7 @@
     inline,
     inlineProtected,
     restore,
+    stripProtectedTokens,
     missingTokens,
     isEnglishTarget,
   };
