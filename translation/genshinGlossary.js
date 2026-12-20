@@ -402,6 +402,59 @@
     return hit ? hit.en : null;
   }
 
+  const ENVELOPE_PAIRS = [
+    ["（", "）"],
+    ["(", ")"],
+    ["「", "」"],
+    ["『", "』"],
+    ["《", "》"],
+    ["【", "】"],
+    ["[", "]"],
+    ["“", "”"],
+    ['"', '"'],
+    ["‘", "’"],
+    ["'", "'"],
+  ];
+  const ENVELOPE_TERMINAL_RE = /[。.!！?？…]+$/;
+
+  function exactEnvelope(text) {
+    const source = String(text || "");
+    if (!source || source.includes("\n") || source.includes("\r")) return null;
+    let working = source;
+    let wrapped = false;
+    let outer = "";
+    const outerMatch = working.match(ENVELOPE_TERMINAL_RE);
+    if (outerMatch) {
+      outer = outerMatch[0];
+      working = working.slice(0, -outer.length);
+      wrapped = true;
+    }
+    let open = "";
+    let close = "";
+    for (const [left, right] of ENVELOPE_PAIRS) {
+      if (working.length <= left.length + right.length) continue;
+      if (working.startsWith(left) && working.endsWith(right)) {
+        open = left;
+        close = right;
+        working = working.slice(left.length, -right.length);
+        wrapped = true;
+        break;
+      }
+    }
+    let inner = "";
+    if (open) {
+      const innerMatch = working.match(ENVELOPE_TERMINAL_RE);
+      if (innerMatch) {
+        inner = innerMatch[0];
+        working = working.slice(0, -inner.length);
+      }
+    }
+    if (!wrapped || !working) return null;
+    const hit = BY_NAME.get(working);
+    if (!hit) return null;
+    return `${open}${hit.en}${inner}${close}${outer}`;
+  }
+
   function confidence(text) {
     const hit = BY_NAME.get(normalizeKey(text));
     return hit ? hit.confidence : 0;
@@ -502,6 +555,7 @@
     groups: ENTRIES,
     entries: ALL,
     exact,
+    exactEnvelope,
     confidence,
     isInline,
     inline,

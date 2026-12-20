@@ -544,12 +544,44 @@
 
     // Full-width punctuation a translator left next to Latin text: "done。" -> "done."
     westernPunctuation(text) {
-      if (!/[。，！？：；、（）]/.test(text)) return text;
-      const map = { "。": ".", "，": ",", "！": "!", "？": "?", "：": ":", "；": ";", "、": ",", "（": "(", "）": ")" };
+      if (!/[。，！？：；、（）「」『』《》【】]/.test(text)) return text;
+      const map = {
+        "。": ".",
+        "，": ",",
+        "！": "!",
+        "？": "?",
+        "：": ":",
+        "；": ";",
+        "、": ",",
+        "（": "(",
+        "）": ")",
+        "「": "\"",
+        "」": "\"",
+        "『": "'",
+        "』": "'",
+        "《": "\"",
+        "》": "\"",
+        "【": "[",
+        "】": "]",
+      };
+      const sentence = /[。，！？：；、]/;
+      const openers = { "（": "(", "「": "\"", "『": "'", "《": "\"", "【": "[" };
       return text
-        .replace(/([A-Za-z0-9'")\]])\s*([。，！？：；、）])/g, (_m, before, p) => before + map[p] + (/[。，！？：；、]/.test(p) ? " " : ""))
-        .replace(/([A-Za-z0-9.,!?])?\s*（\s*([A-Za-z0-9])/g, (_m, before, ch) => (before ? before + " (" : "(") + ch)
-        .replace(/ +$/g, "").replace(/ +\n/g, "\n");
+        .replace(/([A-Za-z0-9'")\]])(?:\s*([。，！？：；、）」』》】]))+/g, (match, before) => {
+          let mapped = "";
+          let hasSentence = false;
+          for (const char of match.slice(before.length)) {
+            if (!map[char]) continue;
+            mapped += map[char];
+            if (sentence.test(char)) hasSentence = true;
+          }
+          return before + mapped + (hasSentence ? " " : "");
+        })
+        .replace(/([A-Za-z0-9.,!?])?\s*([（「『《【])\s*([A-Za-z0-9])/g, (_m, before, open, ch) =>
+          (before ? `${before} ` : "") + openers[open] + ch
+        )
+        .replace(/ +$/g, "")
+        .replace(/ +\n/g, "\n");
     }
 
     decodeEntities(text, input) {
@@ -740,7 +772,7 @@
       return ROOT.GenshinGlossary.missingTokens(source, translated);
     }
 
-    getGlossaryExact(text, targetLanguage) {
+    getGlossaryExact(text, targetLanguage, options) {
       if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.exact !== "function") return null;
       if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) return null;
       if (
@@ -749,7 +781,17 @@
       ) {
         return null;
       }
-      return ROOT.GenshinGlossary.exact(text) || null;
+      const exact = ROOT.GenshinGlossary.exact(text);
+      if (exact) return exact;
+      if (typeof ROOT.GenshinGlossary.exactEnvelope !== "function") return null;
+      const envelope = ROOT.GenshinGlossary.exactEnvelope(text);
+      if (!envelope) return null;
+      return (
+        this.postprocessTranslationText(envelope, text, {
+          ...(options || {}),
+          targetLanguage,
+        }) || envelope
+      );
     }
 
     resolveEngineChain(settings, options) {
@@ -1335,7 +1377,7 @@
       const normalizedRaw = this.normalizeText(raw);
       if (!normalizedRaw) return this.buildResult(null, null, false);
       const targetLanguage = this.resolveTargetLanguage(options && options.targetLanguage);
-      const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage);
+      const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage, options);
       if (glossaryHit) return this.buildResult(glossaryHit, "glossary", false);
       const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
       const prepared = prep.text;
@@ -1410,7 +1452,7 @@
         const raw = typeof texts[index] === "string" ? texts[index] : "";
         const normalizedRaw = this.normalizeText(raw);
         if (!normalizedRaw) continue;
-        const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage);
+        const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage, options);
         if (glossaryHit) {
           results[index] = this.buildResult(glossaryHit, "glossary", false);
           if (typeof options?.onPartial === "function") {
