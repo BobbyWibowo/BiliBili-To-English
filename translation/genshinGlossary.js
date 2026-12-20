@@ -309,6 +309,22 @@
       ["原神", "Genshin", 0.97],
     ],
   };
+
+  function normalizeNfc(value) {
+    const text = String(value || "");
+    if (!text || !/[\u0080-\uffff]/.test(text)) return text;
+    const normalized = text.normalize("NFC");
+    return normalized === text ? text : normalized;
+  }
+
+  Object.keys(ENTRIES).forEach((group) => {
+    ENTRIES[group] = ENTRIES[group].map(([zh, en, confidence]) => [
+      normalizeNfc(zh),
+      normalizeNfc(en),
+      confidence,
+    ]);
+  });
+
   const ALL = [];
   const BY_NAME = new Map();
   const INLINE_BY_NAME = new Map();
@@ -392,7 +408,7 @@
   }
 
   function normalizeKey(text) {
-    return String(text || "").trim();
+    return normalizeNfc(String(text || "").trim());
   }
 
   function exact(text) {
@@ -418,7 +434,7 @@
   const ENVELOPE_TERMINAL_RE = /[。.!！?？…]+$/;
 
   function exactEnvelope(text) {
-    const source = String(text || "");
+    const source = normalizeNfc(String(text || ""));
     if (!source || source.includes("\n") || source.includes("\r")) return null;
     let working = source;
     let wrapped = false;
@@ -467,7 +483,7 @@
 
   function replaceInline(text, targetLanguage, render) {
     if (!isEnglishTarget(targetLanguage)) return String(text || "");
-    let out = String(text || "");
+    let out = normalizeNfc(String(text || ""));
     if (!out || !INLINE.length) return out;
     const parts = [];
     let last = 0;
@@ -508,11 +524,13 @@
       if (last < out.length) parts.push(out.slice(last));
       out = parts.join("");
     }
-    return out
-      .replace(/[ \t]{2,}/g, " ")
-      .replace(/[ \t]+\n/g, "\n")
-      .replace(/\n[ \t]+/g, "\n")
-      .replace(/^[ \t]+|[ \t]+$/g, "");
+    return normalizeNfc(
+      out
+        .replace(/[ \t]{2,}/g, " ")
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n[ \t]+/g, "\n")
+        .replace(/^[ \t]+|[ \t]+$/g, "")
+    );
   }
 
   function inline(text, targetLanguage) {
@@ -533,7 +551,7 @@
   }
 
   function restore(text) {
-    return String(text || "").replace(
+    return normalizeNfc(String(text || "")).replace(
       PROTECTED_TOKEN_RE,
       (match) => EN_BY_TOKEN.get(match.toUpperCase()) || match
     );
