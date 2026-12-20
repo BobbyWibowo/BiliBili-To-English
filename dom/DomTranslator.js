@@ -206,6 +206,7 @@
       this.titleObserver = null;
       this.titleOriginal = "";
       this.titleInjected = "";
+      this.translationRevision = 0;
       this.walkTraits = null;
       this.creatorRoute = undefined;
       this.fitWrapped = new Set();
@@ -241,9 +242,13 @@
       this.syncHoverBinding();
       if (!this.settings?.learn?.fitText) this.clearOverflowFit();
       this.beginCreatorLayoutGate();
+      const languageChanged = !!(prevLanguage && prevLanguage !== this.settings.targetLanguage);
       const glossaryChanged = prevGlossary !== (this.settings?.learn?.genshinGlossary === true);
-      if ((prevLanguage && prevLanguage !== this.settings.targetLanguage) || glossaryChanged) {
+      if (languageChanged || glossaryChanged) {
+        this.translationRevision += 1;
         this.retranslateFromSavedOriginals(glossaryChanged);
+        this.translatePageTitle(true);
+        this.refreshIframeOverlays();
       }
       this.queueFullRescan();
     }
@@ -276,6 +281,7 @@
           state.lastSource === source &&
           state.lastLanguage === language &&
           state.lastMode === mode &&
+          state.lastRevision === this.translationRevision &&
           this.isStateApplied(node, state, mode)
         ) {
           return;
@@ -287,6 +293,7 @@
           if (relative) {
             this.applyTextMode(node, state, source, relative, mode);
             state.lastSource = source; state.lastLanguage = language; state.lastMode = mode;
+            state.lastRevision = this.translationRevision;
             this.recordSpacingParent(node);
             return;
           }
@@ -295,6 +302,7 @@
         if (quick.translation) {
           this.applyTextMode(node, state, source, quick.translation, mode);
           state.lastSource = source; state.lastLanguage = language; state.lastMode = mode;
+          state.lastRevision = this.translationRevision;
           this.recordSpacingParent(node);
           return;
         }
@@ -303,12 +311,20 @@
           if (state.applied && node.nodeValue !== state.original) node.nodeValue = state.original;
           state.applied = false; state.injectedValue = "";
           state.lastSource = source; state.lastLanguage = language; state.lastMode = mode;
+          state.lastRevision = this.translationRevision;
           return;
         }
+        const priority = area === "danmaku" ? 2 : this.getPriorityBucket(node.parentElement);
+        if (priority <= 0 && this.lazyObserver) {
+          this.observeLazy(node.parentElement);
+          state.inflightSig = "";
+          return;
+        }
+        state.lastRevision = this.translationRevision;
         state.inflightSig = `${language}::${mode}::${source}`;
         this.textJobs.push({
-          node, area, mode, source, language, titleCase,
-          priority: this.getPriorityBucket(node.parentElement), requestId: state.requestId,
+          node, area, mode, source, language, titleCase, priority,
+          requestId: state.requestId,
         });
       });
       this.attrState.forEach((bucket, element) => {
@@ -323,6 +339,7 @@
             !force &&
             bucket.lastSource[attr] === source &&
             bucket.lastLanguage[attr] === language &&
+            bucket.lastRevision[attr] === this.translationRevision &&
             bucket.applied[attr]
           ) {
             return;
@@ -335,6 +352,7 @@
             bucket.applied[attr] = quick.translation;
             bucket.lastSource[attr] = source;
             bucket.lastLanguage[attr] = language;
+            bucket.lastRevision[attr] = this.translationRevision;
             return;
           }
           if (quick.fromCache && !quick.translation) {
@@ -344,12 +362,19 @@
             bucket.applied[attr] = "";
             bucket.lastSource[attr] = source;
             bucket.lastLanguage[attr] = language;
+            bucket.lastRevision[attr] = this.translationRevision;
             return;
           }
+          const priority = this.getPriorityBucket(element);
+          if (priority <= 0 && this.lazyObserver) {
+            this.observeLazy(element);
+            return;
+          }
+          bucket.lastRevision[attr] = this.translationRevision;
           bucket.inflight[attr] = `${language}::${source}`;
           this.attrJobs.push({
-            element, attr, area, source, language, titleCase,
-            priority: this.getPriorityBucket(element), requestId: bucket.requestIds[attr],
+            element, attr, area, source, language, titleCase, priority,
+            requestId: bucket.requestIds[attr],
           });
         });
       });
@@ -859,7 +884,7 @@
       this.titleObserver.observe(titleEl, { childList: true, characterData: true, subtree: true });
     }
 
-    translatePageTitle() {
+    translatePageTitle(force) {
       if (!this.canRun()) return;
       if (!this.settings?.areas?.page) return;
       if (!this.titleOriginal) {
@@ -869,7 +894,7 @@
       }
       const source = this.titleOriginal;
       if (!source || !source.trim()) return;
-      if (document.title === this.titleInjected && this.titleInjected) return;
+      if (!force && document.title === this.titleInjected && this.titleInjected) return;
       this.translationManager
         .translate(source, {
           targetLanguage: this.settings?.targetLanguage || "en",
@@ -883,6 +908,29 @@
           document.title = translated;
         })
         .catch(() => {});
+    }
+
+    refreshIframeOverlays() {
+      this.iframeOverlays.forEach((overlay, iframe) => {
+        if (!iframe || !iframe.isConnected || !overlay || !overlay.isConnected) return;
+        const label = overlay.getAttribute("data-bte-label") || "";
+        if (!label) return;
+        overlay.textContent = label;
+        const requestId = (overlay.__bteRequestId || 0) + 1;
+        overlay.__bteRequestId = requestId;
+        this.translationManager
+          .translate(label, {
+            targetLanguage: this.settings?.targetLanguage || "en",
+            area: "page",
+            titleCase: true,
+          })
+          .then((result) => {
+            if (!overlay.isConnected || overlay.__bteRequestId !== requestId) return;
+            const translated = result?.translation || null;
+            if (translated) overlay.textContent = translated;
+          })
+          .catch(() => {});
+      });
     }
 
     observeRoot(root) {
@@ -1031,6 +1079,7 @@
       if (!label) return;
       const overlay = document.createElement("div");
       overlay.setAttribute("data-bte-owned", "1");
+      overlay.setAttribute("data-bte-label", label);
       overlay.style.position = "absolute";
       overlay.style.left = "8px";
       overlay.style.top = "8px";
@@ -1048,6 +1097,8 @@
       }
       parent.appendChild(overlay);
       this.iframeOverlays.set(iframe, overlay);
+      const requestId = (overlay.__bteRequestId || 0) + 1;
+      overlay.__bteRequestId = requestId;
       this.translationManager
         .translate(label, {
           targetLanguage: this.settings?.targetLanguage || "en",
@@ -1055,7 +1106,7 @@
           titleCase: true,
         })
         .then((result) => {
-          if (!overlay.isConnected) return;
+          if (!overlay.isConnected || overlay.__bteRequestId !== requestId) return;
           const translated = result?.translation || null;
           if (translated) {
             overlay.textContent = translated;
@@ -1484,6 +1535,7 @@
         state.lastSource === source &&
         state.lastLanguage === language &&
         state.lastMode === mode &&
+        state.lastRevision === this.translationRevision &&
         this.isStateApplied(node, state, mode)
       ) {
         return;
@@ -1497,6 +1549,7 @@
           state.lastSource = source;
           state.lastLanguage = language;
           state.lastMode = mode;
+          state.lastRevision = this.translationRevision;
           this.recordSpacingParent(node);
           return;
         }
@@ -1513,6 +1566,7 @@
         state.lastSource = source;
         state.lastLanguage = language;
         state.lastMode = mode;
+        state.lastRevision = this.translationRevision;
         this.recordSpacingParent(node);
         return;
       }
@@ -1526,6 +1580,7 @@
         state.lastSource = source;
         state.lastLanguage = language;
         state.lastMode = mode;
+        state.lastRevision = this.translationRevision;
         state.inflightSig = "";
         return;
       }
@@ -1543,6 +1598,7 @@
         return;
       }
       state.requestId = (state.requestId || 0) + 1;
+      state.lastRevision = this.translationRevision;
       state.inflightSig = signature;
       this.notePageWork(area);
       this.textJobs.push({
@@ -1566,6 +1622,7 @@
           applied: {},
           lastSource: {},
           lastLanguage: {},
+          lastRevision: {},
         });
       }
       return this.attrState.get(element);
@@ -1601,7 +1658,8 @@
           bucket.applied[attr] &&
           currentValue === bucket.applied[attr] &&
           bucket.lastSource[attr] === source &&
-          bucket.lastLanguage[attr] === language
+          bucket.lastLanguage[attr] === language &&
+          bucket.lastRevision[attr] === this.translationRevision
         ) {
           bucket.inflight[attr] = "";
           return;
@@ -1620,6 +1678,7 @@
           bucket.applied[attr] = quick.translation;
           bucket.lastSource[attr] = source;
           bucket.lastLanguage[attr] = language;
+          bucket.lastRevision[attr] = this.translationRevision;
           bucket.inflight[attr] = "";
           return;
         }
@@ -1633,6 +1692,7 @@
           }
           bucket.lastSource[attr] = source;
           bucket.lastLanguage[attr] = language;
+          bucket.lastRevision[attr] = this.translationRevision;
           return;
         }
 
@@ -1643,6 +1703,7 @@
         const signature = `${language}::${source}`;
         if (bucket.inflight[attr] === signature) return;
         bucket.requestIds[attr] = (bucket.requestIds[attr] || 0) + 1;
+        bucket.lastRevision[attr] = this.translationRevision;
         bucket.inflight[attr] = signature;
         this.notePageWork(area);
         this.attrJobs.push({
@@ -1945,6 +2006,7 @@
         state.lastSource = job.source;
         state.lastLanguage = job.language;
         state.lastMode = job.mode;
+        state.lastRevision = this.translationRevision;
         this.recordSpacingParent(job.node);
       } else if (final) {
         this.removeBilingualNode(state);
@@ -1980,6 +2042,7 @@
       bucket.applied[job.attr] = translated;
       bucket.lastSource[job.attr] = job.source;
       bucket.lastLanguage[job.attr] = job.language;
+      bucket.lastRevision[job.attr] = this.translationRevision;
     }
 
     // Attribute text rides along with visible text only while it fits in the same request; the
