@@ -196,6 +196,8 @@
       this.spacingNodes = new Set();
       this.spacingParents = new Set();
       this.iframeOverlays = new Map();
+      this.iframeOverlayParents = new Map();
+      this.iframeProbeFailed = new WeakSet();
       this.timestampState = new Map();
       this.lastTimestampDiscovery = 0;
       this.creatorLayoutReady = true;
@@ -983,12 +985,9 @@
       });
       this.spacingNodes.clear();
       this.spacingParents.clear();
-      this.iframeOverlays.forEach((overlay) => {
-        if (overlay && overlay.isConnected) {
-          overlay.remove();
-        }
-      });
-      this.iframeOverlays.clear();
+      Array.from(this.iframeOverlays.keys()).forEach((iframe) => this.removeIframeOverlay(iframe));
+      this.iframeOverlayParents.clear();
+      this.iframeProbeFailed = new WeakSet();
       this.timestampState.forEach((state, element) => {
         if (!element || !element.isConnected) return;
         if (state.original && element.textContent === state.applied) {
@@ -1198,8 +1197,14 @@
         } else if (mutation.type === "attributes") {
           const target = mutation.target;
           if (target && target.nodeType === Node.ELEMENT_NODE) {
-            if (target.tagName === "IFRAME") this.observeIFrame(target);
-            else this.queueAttributeTarget(target);
+            if (target.tagName === "IFRAME") {
+              if (mutation.attributeName === "src" || mutation.attributeName === "srcdoc") {
+                this.iframeProbeFailed.delete(target);
+              }
+              this.observeIFrame(target);
+            } else {
+              this.queueAttributeTarget(target);
+            }
           }
         } else if (mutation.type === "characterData") {
           this.queueNode(mutation.target);
@@ -1269,6 +1274,11 @@
         this.removeIframeOverlay(iframe);
         return;
       }
+      if (this.iframeOverlays.has(iframe)) return;
+      if (this.iframeProbeFailed.has(iframe)) {
+        this.applyIframeOverlayFallback(iframe);
+        return;
+      }
       this.ensureIFrameAllowTranslator(iframe);
       try {
         const doc = iframe.contentDocument;
@@ -1279,6 +1289,7 @@
           this.removeIframeOverlay(iframe);
         }
       } catch (_error) {
+        this.iframeProbeFailed.add(iframe);
         this.applyIframeOverlayFallback(iframe);
       }
     }
@@ -1288,10 +1299,20 @@
 
     removeIframeOverlay(iframe) {
       const overlay = this.iframeOverlays.get(iframe);
+      const parent = overlay?.parentElement;
       if (overlay && overlay.isConnected) {
         overlay.remove();
       }
       this.iframeOverlays.delete(iframe);
+      if (!parent) return;
+      const parentState = this.iframeOverlayParents.get(parent);
+      if (!parentState) return;
+      parentState.count -= 1;
+      if (parentState.count > 0) return;
+      this.iframeOverlayParents.delete(parent);
+      if (parentState.changed && parent.isConnected) {
+        parent.style.position = parentState.originalPosition;
+      }
     }
 
     applyIframeOverlayFallback(iframe) {
@@ -1323,10 +1344,18 @@
       overlay.style.pointerEvents = "none";
       overlay.style.zIndex = "2147483646";
       overlay.textContent = label;
-      const computedParentPos = window.getComputedStyle(parent).position;
-      if (!computedParentPos || computedParentPos === "static") {
-        parent.style.position = "relative";
+      let parentState = this.iframeOverlayParents.get(parent);
+      if (!parentState) {
+        const computedParentPos = window.getComputedStyle(parent).position;
+        const changed = !computedParentPos || computedParentPos === "static";
+        const originalPosition = parent.style.position;
+        if (changed) {
+          parent.style.position = "relative";
+        }
+        parentState = { count: 0, changed, originalPosition };
+        this.iframeOverlayParents.set(parent, parentState);
       }
+      parentState.count += 1;
       parent.appendChild(overlay);
       this.iframeOverlays.set(iframe, overlay);
       const requestId = (overlay.__bteRequestId || 0) + 1;
@@ -1504,12 +1533,9 @@
           this.attrState.delete(element);
         }
       });
-      this.iframeOverlays.forEach((overlay, iframe) => {
+      this.iframeOverlays.forEach((_overlay, iframe) => {
         if (!iframe || !iframe.isConnected) {
-          if (overlay && overlay.isConnected) {
-            overlay.remove();
-          }
-          this.iframeOverlays.delete(iframe);
+          this.removeIframeOverlay(iframe);
         }
       });
       this.timestampState.forEach((_state, element) => {
