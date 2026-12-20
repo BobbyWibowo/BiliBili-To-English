@@ -174,13 +174,37 @@
     }
   }
 
-  function isCdnUrl(url) {
+  const CAPTION_API_PATHS = new Set([
+    "/x/player/pagelist",
+    "/x/web-interface/view",
+    "/x/player/v2",
+    "/x/player/wbi/v2",
+    "/x/v2/dm/view",
+  ]);
+
+  function parseAllowedCaptionUrl(rawUrl) {
+    let text = String(rawUrl || "").trim();
+    if (!text) return null;
+    if (text.startsWith("//")) text = `https:${text}`;
+    else if (/^http:\/\//i.test(text)) text = `https://${text.slice(7)}`;
+    let url;
     try {
-      const host = new URL(url).hostname;
-      return host.endsWith(".hdslb.com") || host.endsWith(".bilivideo.com");
+      url = new URL(text);
     } catch (_error) {
-      return false;
+      return null;
     }
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    const host = url.hostname.toLowerCase();
+    const cdn =
+      host === "hdslb.com" ||
+      host.endsWith(".hdslb.com") ||
+      host === "bilivideo.com" ||
+      host.endsWith(".bilivideo.com");
+    if (cdn) return { url: url.toString(), cdn: true };
+    if (host === "api.bilibili.com" && CAPTION_API_PATHS.has(url.pathname)) {
+      return { url: url.toString(), cdn: false };
+    }
+    return null;
   }
 
   const CAPTION_TRACK_STORE_KEY = "bteSubtitleTracksV1";
@@ -216,11 +240,14 @@
   }
 
   async function fetchJsonOrText(url) {
-    const credentials = isCdnUrl(url) ? "omit" : "include";
+    const allowed = parseAllowedCaptionUrl(url);
+    if (!allowed) return null;
+    const target = allowed.url;
+    const credentials = allowed.cdn ? "omit" : "include";
     const controller = typeof AbortController === "function" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), CAPTION_FETCH_TIMEOUT_MS) : null;
     try {
-      const response = await fetch(url, { credentials, signal: controller ? controller.signal : undefined });
+      const response = await fetch(target, { credentials, signal: controller ? controller.signal : undefined });
       if (response.ok) {
         const type = response.headers.get("content-type") || "";
         const text = await response.text();
@@ -233,7 +260,7 @@
     try {
       const bg = await runtimeMessage({
         type: "bte:bgFetch",
-        payload: { url, method: "GET", credentials, timeoutMs: CAPTION_FETCH_TIMEOUT_MS },
+        payload: { url: target, method: "GET", credentials, timeoutMs: CAPTION_FETCH_TIMEOUT_MS },
       });
       if (bg && bg.ok) {
         return parseJsonOrRaw(bg.text || "", "application/json");
@@ -317,8 +344,10 @@
         if (!track) return;
         const url = typeof track === "string" ? track : track.url;
         if (!url || typeof url !== "string") return;
-        if (!/(\.hdslb\.com|\.bilivideo\.com)/i.test(url)) return;
-        const known = this.bridgeTracks.get(url);
+        const allowed = parseAllowedCaptionUrl(url);
+        if (!allowed || !allowed.cdn) return;
+        const normalizedUrl = allowed.url;
+        const known = this.bridgeTracks.get(normalizedUrl);
         if (known) {
           if (!known.lan && track && track.lan) {
             known.lan = track.lan;
@@ -326,8 +355,8 @@
           }
           return;
         }
-        this.bridgeTracks.set(url, {
-          subtitleUrl: url,
+        this.bridgeTracks.set(normalizedUrl, {
+          subtitleUrl: normalizedUrl,
           lan: (track && track.lan) || "",
           lanDoc: (track && track.lanDoc) || "",
           href,
@@ -336,7 +365,8 @@
       };
       if (data.kind === "subtitleBody") {
         const url = data.data && data.data.url;
-        if (!url || !/(\.hdslb\.com|\.bilivideo\.com)/i.test(url)) return;
+        const allowed = parseAllowedCaptionUrl(url);
+        if (!allowed || !allowed.cdn) return;
         let parsed = null;
         try {
           parsed = JSON.parse(String((data.data && data.data.text) || ""));
@@ -344,12 +374,15 @@
           return;
         }
         const body = this.parseSubtitlePayload(parsed);
-        if (body.length) this.rememberTrackBody(url, body);
+        if (body.length) this.rememberTrackBody(allowed.url, body);
         return;
       } else if (data.kind === "subtitleUrl") {
         consider(data.data && data.data.url);
       } else if (data.kind === "subtitleFetched") {
-        const url = data.data && data.data.url;
+        const rawUrl = data.data && data.data.url;
+        const allowed = parseAllowedCaptionUrl(rawUrl);
+        if (!allowed || !allowed.cdn) return;
+        const url = allowed.url;
         consider(url);
         const lan = data.data && data.data.activeLan ? String(data.data.activeLan) : "";
         if (lan) this.activeLan = lan;
@@ -991,11 +1024,12 @@
       if (!item) return;
       const url = item.subtitle_url || item.url || item.subtitleUrl || null;
       if (!url) return;
-      const normalized = String(url).startsWith("//") ? `https:${url}` : String(url).replace(/^http:\/\//i, "https://");
+      const allowed = parseAllowedCaptionUrl(url);
+      if (!allowed || !allowed.cdn) return;
       tracks.push({
         lan: item.lan || item.lang || "",
         lanDoc: item.lan_doc || item.lanDoc || "",
-        subtitleUrl: normalized,
+        subtitleUrl: allowed.url,
       });
     }
 
