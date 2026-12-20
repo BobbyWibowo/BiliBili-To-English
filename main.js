@@ -284,12 +284,16 @@
         } catch (_error) {
         }
       };
+      const publicSettings = (settings) =>
+        settings && settingsManager && typeof settingsManager.stripCredentialFields === "function"
+          ? settingsManager.stripCredentialFields(settings)
+          : settings;
 
       if (msg?.type === "bte:updateSettings" || msg?.action === "bte:updateSettings") {
         settingsManager
           .update(msg.payload || {})
           .then((settings) => applySettings(settings).then(() => settings))
-          .then((settings) => respond({ success: true, settings }))
+          .then((settings) => respond({ success: true, settings: publicSettings(settings) }))
           .catch((error) => respond({ success: false, error: String(error) }));
         return true;
       }
@@ -305,7 +309,7 @@
         settingsManager
           .update({ targetLanguage: msg.language })
           .then((settings) => applySettings(settings).then(() => settings))
-          .then((settings) => respond({ success: true, settings }))
+          .then((settings) => respond({ success: true, settings: publicSettings(settings) }))
           .catch((error) => respond({ success: false, error: String(error) }));
         return true;
       }
@@ -318,13 +322,13 @@
         settingsManager
           .update({ enabled: !!msg.enabled })
           .then((settings) => applySettings(settings).then(() => settings))
-          .then((settings) => respond({ success: true, settings }))
+          .then((settings) => respond({ success: true, settings: publicSettings(settings) }))
           .catch((error) => respond({ success: false, error: String(error) }));
         return true;
       }
 
       if (msg?.type === "bte:getSettings") {
-        respond({ success: true, settings: settingsManager?.getSettings() || null });
+        respond({ success: true, settings: publicSettings(settingsManager?.getSettings() || null) });
       }
 
       if (msg?.type === "bte:getEngineStatus") {
