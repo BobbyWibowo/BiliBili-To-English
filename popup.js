@@ -452,7 +452,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function refreshEngineStatus() {
     if (!els.engineStatus || !chrome?.tabs?.query) { updateEngineStatusLine(); return; }
-    chrome.tabs.query({ url: ["*://*.bilibili.com/*", "*://bilibili.com/*"] }, (tabs) => {
+    chrome.tabs.query({ url: ["https://*.bilibili.com/*", "https://bilibili.com/*"] }, (tabs) => {
       // Prefer the tab the user is looking at when several Bilibili tabs are open.
       const list = tabs || [];
       const tab = list.find((t) => t.active && t.highlighted) || list.find((t) => t.active) || list[0];
@@ -619,7 +619,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function sendToBiliTabs(payload) {
     if (!chrome?.tabs?.query) return;
-    chrome.tabs.query({ url: ["*://*.bilibili.com/*", "*://bilibili.com/*"] }, (tabs) => {
+    chrome.tabs.query({ url: ["https://*.bilibili.com/*", "https://bilibili.com/*"] }, (tabs) => {
       (tabs || []).forEach((tab) => {
         chrome.tabs.sendMessage(tab.id, payload, () => {
           void chrome.runtime?.lastError;

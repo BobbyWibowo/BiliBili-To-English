@@ -371,7 +371,7 @@ if (chrome.runtime.onInstalled && chrome.scripting && chrome.scripting.executeSc
     if (details.reason !== "update") return;
     const scripts = (chrome.runtime.getManifest().content_scripts || []).find((cs) => !cs.world || cs.world === "ISOLATED");
     if (!scripts) return;
-    chrome.tabs.query({ url: ["*://*.bilibili.com/*", "*://bilibili.com/*"] }, (tabs) => {
+    chrome.tabs.query({ url: ["https://*.bilibili.com/*", "https://bilibili.com/*"] }, (tabs) => {
       if (chrome.runtime.lastError || !tabs) return;
       tabs.forEach((tab) => {
         if (tab.discarded) return;
