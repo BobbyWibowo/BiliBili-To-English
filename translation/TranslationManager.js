@@ -567,7 +567,7 @@
       const sentence = /[。，！？：；、]/;
       const openers = { "（": "(", "「": "\"", "『": "'", "《": "\"", "【": "[" };
       return text
-        .replace(/([A-Za-z0-9'")\]])(?:\s*([。，！？：；、）」』》】]))+/g, (match, before) => {
+        .replace(/([A-Za-z0-9'")\].!?…])(?:\s*([。，！？：；、）」』》】]))+/g, (match, before) => {
           let mapped = "";
           let hasSentence = false;
           for (const char of match.slice(before.length)) {
