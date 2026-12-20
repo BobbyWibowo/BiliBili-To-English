@@ -117,10 +117,17 @@
         return;
       }
       const { entries, logKeys, legacy } = await store.readAll();
+      const removed = [];
+      if (typeof store.isCurrentCacheKey === "function") {
+        for (const key of Array.from(entries.keys())) {
+          if (store.isCurrentCacheKey(key)) continue;
+          entries.delete(key);
+          removed.push(key);
+        }
+      }
       this.entries = entries;
       this.logCount = logKeys.length;
       this.needsCompaction = legacy || logKeys.length > MAX_LOG_KEYS;
-      const removed = [];
       this.bytes = store.prune(this.entries, this.maxBytes, this.maxEntries, removed);
       if (removed.length) this.needsCompaction = true;
       this.dirty = this.needsCompaction;
@@ -273,8 +280,11 @@
       const target = String(targetLanguage || "");
       if (!target) return { ok: false };
       let removed = 0;
+      const store = ROOT.CacheStore;
       for (const key of Array.from(this.entries.keys())) {
-        if (String(key).split("::")[2] === target) continue;
+        const parsed =
+          store && typeof store.parseCacheKey === "function" ? store.parseCacheKey(key) : null;
+        if (parsed && parsed.targetLanguage === target) continue;
         this.entries.delete(key);
         this.pendingLog.delete(key);
         removed += 1;

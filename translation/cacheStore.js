@@ -7,6 +7,7 @@
   const BASE_KEY = "bteCacheV3";
   const LOG_PREFIX = "bteCacheV3:log:";
   const LEGACY_KEY = "btePersistentCacheV2";
+  const CACHE_VERSION = "v1";
   const NEGATIVE = "__BTE_NO_TRANSLATION__";
   const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
   const DEFAULT_MAX_ENTRIES = 10000;
@@ -40,6 +41,25 @@
 
   function isCacheKey(key) {
     return key === BASE_KEY || key === LEGACY_KEY || key === "bteNamesV1" || String(key).startsWith(LOG_PREFIX);
+  }
+
+  function cacheKey(engine, sourceLanguage, targetLanguage, text) {
+    return `${CACHE_VERSION}::${engine}::${sourceLanguage || "auto"}::${targetLanguage}::${text}`;
+  }
+
+  function parseCacheKey(key) {
+    const parts = String(key).split("::");
+    if (parts.length < 5 || parts[0] !== CACHE_VERSION) return null;
+    return {
+      engine: parts[1],
+      sourceLanguage: parts[2],
+      targetLanguage: parts[3],
+      text: parts.slice(4).join("::"),
+    };
+  }
+
+  function isCurrentCacheKey(key) {
+    return String(key).startsWith(`${CACHE_VERSION}::`);
   }
 
   function entryBytes(key, value) {
@@ -189,9 +209,13 @@
     BASE_KEY,
     LOG_PREFIX,
     LEGACY_KEY,
+    CACHE_VERSION,
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_ENTRIES,
     isCacheKey,
+    cacheKey,
+    parseCacheKey,
+    isCurrentCacheKey,
     entryBytes,
     encodeRows,
     decodeAll,

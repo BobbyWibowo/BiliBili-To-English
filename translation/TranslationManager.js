@@ -3,6 +3,7 @@
 
   const NEGATIVE_CACHE_SENTINEL = "__BTE_NO_TRANSLATION__";
   const NEGATIVE_CACHE_TTL_MS = 2 * 60 * 1000;
+  const CACHE_KEY_VERSION = "v1";
 
   const COUNT_LABEL_MAX_CHARS = 4;
   const COUNT_UNIT_VALUE = {
@@ -713,7 +714,10 @@
     }
 
     buildKey(engine, sourceLanguage, targetLanguage, text) {
-      return `${engine}::${sourceLanguage || "auto"}::${targetLanguage}::${text}`;
+      if (ROOT.CacheStore && typeof ROOT.CacheStore.cacheKey === "function") {
+        return ROOT.CacheStore.cacheKey(engine, sourceLanguage, targetLanguage, text);
+      }
+      return `${CACHE_KEY_VERSION}::${engine}::${sourceLanguage || "auto"}::${targetLanguage}::${text}`;
     }
 
     getDictionaryTranslation(text) {
@@ -939,7 +943,7 @@
     dropCachesForOtherLanguages(targetLanguage) {
       const lang = String(targetLanguage || "");
       if (!lang) return;
-      const matches = (key) => String(key).split("::")[2] === lang;
+      const matches = (key) => this._keyTargetLanguage(key) === lang;
       for (const [key, entry] of this.sessionCache) {
         if (!matches(key)) {
           this.sessionBytes -= entry.bytes;
@@ -1056,8 +1060,25 @@
       return text.length <= this.IMPORTANT_MAX_LEN;
     }
 
-    _keyText(key) {
+    _keyTargetLanguage(key) {
+      const parsed =
+        ROOT.CacheStore && typeof ROOT.CacheStore.parseCacheKey === "function"
+          ? ROOT.CacheStore.parseCacheKey(key)
+          : null;
+      if (parsed) return parsed.targetLanguage;
       const parts = String(key).split("::");
+      if (parts[0] === CACHE_KEY_VERSION && parts.length >= 5) return parts[3];
+      return parts[2];
+    }
+
+    _keyText(key) {
+      const parsed =
+        ROOT.CacheStore && typeof ROOT.CacheStore.parseCacheKey === "function"
+          ? ROOT.CacheStore.parseCacheKey(key)
+          : null;
+      if (parsed) return parsed.text;
+      const parts = String(key).split("::");
+      if (parts[0] === CACHE_KEY_VERSION && parts.length > 4) return parts.slice(4).join("::");
       return parts.length > 3 ? parts.slice(3).join("::") : "";
     }
 
