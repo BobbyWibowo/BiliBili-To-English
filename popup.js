@@ -82,6 +82,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     fitTextToggle: document.getElementById("fitTextToggle"),
     properNounsToggle: document.getElementById("properNounsToggle"),
     genshinGlossaryToggle: document.getElementById("genshinGlossaryToggle"),
+    excludeSelectorsInput: document.getElementById("excludeSelectorsInput"),
   };
 
   const localVersion = chrome?.runtime?.getManifest?.().version || "0.0.0";
@@ -782,6 +783,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       els.genshinGlossaryToggle.checked = settings.learn?.genshinGlossary === true;
       els.genshinGlossaryToggle.disabled = !isEnglishTarget(settings.targetLanguage || "en");
     }
+    if (els.excludeSelectorsInput) {
+      const selectors = Array.isArray(settings.excludeSelectors) ? settings.excludeSelectors : [];
+      els.excludeSelectorsInput.value = selectors.join("\n");
+    }
     els.darkModeToggle.checked = settings.darkMode !== false;
     document.body.classList.toggle("light", settings.darkMode === false);
     updateEngineStatusLine();
@@ -1050,6 +1055,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.hoverTranslateToggle?.addEventListener("change", () =>
     persist({ learn: { hoverTranslate: els.hoverTranslateToggle.checked } })
   );
+  els.excludeSelectorsInput?.addEventListener("change", () => {
+    const excludeSelectors = els.excludeSelectorsInput.value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    persist({ excludeSelectors });
+  });
   els.darkModeToggle.addEventListener("change", () => persist({ darkMode: els.darkModeToggle.checked }));
 
   els.clearCacheBtn.addEventListener("click", async () => {

@@ -209,6 +209,7 @@
       this.titleOriginal = "";
       this.titleInjected = "";
       this.translationRevision = 0;
+      this.excludeSelectors = [];
       this.walkTraits = null;
       this.creatorRoute = undefined;
       this.fitWrapped = new Set();
@@ -223,6 +224,7 @@
 
     async initialize() {
       this.settings = await this.settingsManager.initialize();
+      this.compileExcludeSelectors();
       if (!this.nameUnsubscribe && typeof this.translationManager.onNameResolved === "function") {
         this.nameUnsubscribe = this.translationManager.onNameResolved((phrase) => this.refreshSource(phrase));
       }
@@ -233,7 +235,10 @@
       const prevLanguage = this.settings && this.settings.targetLanguage;
       const prevGlossary =
         this.settings?.learn?.genshinGlossary === true && isEnglishTargetSettings(this.settings);
+      const prevExcludeSignature = this.excludeSelectors.join("\n");
       this.settings = nextSettings;
+      this.compileExcludeSelectors();
+      const excludeChanged = prevExcludeSignature !== this.excludeSelectors.join("\n");
       if (!this.settings.enabled || this.isRouteExcluded()) {
         this.stop({ restore: true });
         return;
@@ -249,13 +254,117 @@
       const glossaryChanged =
         prevGlossary !==
         (this.settings?.learn?.genshinGlossary === true && isEnglishTargetSettings(this.settings));
-      if (languageChanged || glossaryChanged) {
+      if (languageChanged || glossaryChanged || excludeChanged) {
         this.translationRevision += 1;
+        if (excludeChanged) {
+          this.restoreExcludedElements();
+          this.hideHoverTip();
+        }
         this.retranslateFromSavedOriginals(glossaryChanged);
-        this.translatePageTitle(true);
+        if (languageChanged || glossaryChanged) this.translatePageTitle(true);
         this.refreshIframeOverlays();
       }
       this.queueFullRescan();
+    }
+
+    compileExcludeSelectors() {
+      const raw = Array.isArray(this.settings?.excludeSelectors) ? this.settings.excludeSelectors : [];
+      const valid = [];
+      const seen = new Set();
+      for (const item of raw) {
+        if (typeof item !== "string") continue;
+        const selector = item.trim();
+        if (!selector || selector.length > 500 || seen.has(selector)) continue;
+        try {
+          document.querySelector(selector);
+          seen.add(selector);
+          valid.push(selector);
+        } catch (_error) {
+        }
+        if (valid.length >= 50) break;
+      }
+      this.excludeSelectors = valid;
+    }
+
+    isExcludedElement(element) {
+      if (!element || element.nodeType !== Node.ELEMENT_NODE || !this.excludeSelectors.length) return false;
+      for (const selector of this.excludeSelectors) {
+        let el = element;
+        while (el) {
+          try {
+            if (el.closest && el.closest(selector)) return true;
+          } catch (_error) {
+          }
+          const root = el.getRootNode ? el.getRootNode() : null;
+          el = root && root.host ? root.host : null;
+        }
+      }
+      return false;
+    }
+
+    restoreExcludedElements() {
+      this.textState.forEach((state, node) => {
+        if (!node || !node.isConnected) return;
+        const parent = node.parentElement;
+        if (!parent || !this.isExcludedElement(parent)) return;
+        this.removeBilingualNode(state);
+        if (
+          state.original &&
+          state.injectedValue &&
+          node.nodeValue === state.injectedValue &&
+          node.nodeValue !== state.original
+        ) {
+          node.nodeValue = state.original;
+        }
+        state.applied = false;
+        state.injectedValue = "";
+        state.translation = null;
+        state.lastSource = "";
+        state.lastLanguage = "";
+        state.lastMode = "";
+        state.lastRevision = this.translationRevision;
+        state.requestId = (state.requestId || 0) + 1;
+        state.inflightSig = "";
+      });
+      this.attrState.forEach((bucket, element) => {
+        if (!element || !element.isConnected || !this.isExcludedElement(element)) return;
+        Object.keys(bucket.original || {}).forEach((attr) => {
+          const original = bucket.original[attr];
+          if (original === undefined) return;
+          const current = element.getAttribute(attr);
+          if (bucket.applied[attr] && current === bucket.applied[attr] && current !== original) {
+            element.setAttribute(attr, original);
+          }
+          bucket.applied[attr] = "";
+          bucket.inflight[attr] = "";
+          bucket.requestIds[attr] = (bucket.requestIds[attr] || 0) + 1;
+          bucket.lastSource[attr] = "";
+          bucket.lastLanguage[attr] = "";
+          bucket.lastRevision[attr] = this.translationRevision;
+        });
+      });
+      this.timestampState.forEach((state, element) => {
+        if (!element || !element.isConnected || !this.isExcludedElement(element)) return;
+        if (state.applied && element.textContent === state.applied) element.textContent = state.original;
+        this.timestampState.delete(element);
+      });
+      this.iframeOverlays.forEach((_overlay, iframe) => {
+        if (!iframe || !iframe.isConnected || !this.isExcludedElement(iframe)) return;
+        this.removeIframeOverlay(iframe);
+      });
+      this.spacingNodes.forEach((node) => {
+        const parent = node?.parentElement;
+        if (parent && this.isExcludedElement(parent)) {
+          node.remove();
+          this.spacingNodes.delete(node);
+        }
+      });
+      this.fitWrapped.forEach((element) => {
+        if (!element || !element.isConnected || this.isExcludedElement(element)) {
+          element?.classList?.remove("bte-fit-wrap");
+          this.fitWrapped.delete(element);
+        }
+      });
     }
 
     // A better translation became available for this text (an official name): show it.
@@ -592,6 +701,7 @@
         this.fitWrapped.delete(el);
       }
       if (!this.settings?.learn?.fitText) return;
+      if (this.isExcludedElement(el)) return;
       if (!el.clientWidth) return;
       if (el.scrollWidth <= el.clientWidth + 1) return;
       let style = null;
@@ -642,6 +752,10 @@
       const el = path[0] && path[0].nodeType === Node.ELEMENT_NODE ? path[0] : event.target;
       if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
       if (this.hoverTip && (el === this.hoverTip || this.hoverTip.contains(el))) return;
+      if (this.shouldSkipElement(el)) {
+        this.hideHoverTip();
+        return;
+      }
       const original = this.originalShownFor(el);
       if (original) {
         this.showHoverTip(el, original);
@@ -649,7 +763,6 @@
       }
       this.hideHoverTip();
       if (this.hoverPending.has(el)) return;
-      if (this.shouldSkipElement(el)) return;
       if (el.childElementCount > 0) return;
       const textNode = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && /[一-鿿]/.test(n.nodeValue || ""));
       if (!textNode) return;
@@ -918,6 +1031,10 @@
     refreshIframeOverlays() {
       this.iframeOverlays.forEach((overlay, iframe) => {
         if (!iframe || !iframe.isConnected || !overlay || !overlay.isConnected) return;
+        if (this.shouldSkipElement(iframe)) {
+          this.removeIframeOverlay(iframe);
+          return;
+        }
         const label = overlay.getAttribute("data-bte-label") || "";
         if (!label) return;
         overlay.textContent = label;
@@ -1042,6 +1159,10 @@
 
     observeIFrame(iframe) {
       if (!iframe) return;
+      if (this.shouldSkipElement(iframe)) {
+        this.removeIframeOverlay(iframe);
+        return;
+      }
       this.ensureIFrameAllowTranslator(iframe);
       try {
         const doc = iframe.contentDocument;
@@ -1068,7 +1189,7 @@
     }
 
     applyIframeOverlayFallback(iframe) {
-      if (!iframe || !iframe.isConnected) return;
+      if (!iframe || !iframe.isConnected || this.shouldSkipElement(iframe)) return;
       if (this.iframeOverlays.has(iframe)) return;
       const parent = iframe.parentElement;
       if (!parent) return;
@@ -1308,6 +1429,7 @@
           time: base.time || element.matches(TIME_CONTAINER_SELECTOR),
           area: AREA_RANK[own] > AREA_RANK[base.area] ? own : base.area,
           editable: editable === null ? base.editable : editable,
+          excluded: base.excluded || this.isExcludedElement(element),
         };
       } else {
         traits = this.computeTraits(element);
@@ -1330,6 +1452,7 @@
         time: !!element.closest(TIME_CONTAINER_SELECTOR),
         area: areaAcrossShadowRoots(element),
         editable,
+        excluded: this.isExcludedElement(element),
       };
     }
 
@@ -1337,7 +1460,9 @@
       if (!element || element.nodeType !== Node.ELEMENT_NODE) return true;
       if (SKIP_TAGS.has(element.tagName)) return true;
       const traits = this.elementTraits(element);
-      if (traits.owned || traits.time || traits.editable || traits.area === "captions") return true;
+      if (traits.owned || traits.time || traits.editable || traits.area === "captions" || traits.excluded) {
+        return true;
+      }
       if (document.designMode === "on") return true;
       if (this.shouldDelayMicroAreaElement(element)) return true;
       if (this.isStrictCreatorMode() && this.isStrictExcluded(element)) return true;
@@ -1839,6 +1964,7 @@
 
     processTimestampElement(element, loose) {
       if (!element || !element.isConnected) return;
+      if (this.isExcludedElement(element)) return;
       const text = String(element.textContent || "").trim();
       if (!text) return;
       if (!this.timestampState.has(element)) {
@@ -1863,7 +1989,7 @@
       if (!root || (depth || 0) > 5) return;
       try {
         root.querySelectorAll(TIME_CONTAINER_SELECTOR).forEach((el) => {
-          this.processTimestampElement(el);
+          if (!this.isExcludedElement(el)) this.processTimestampElement(el);
         });
       } catch (_error) {}
       try {
@@ -1874,7 +2000,7 @@
           if (text.length < 5 || text.length > 30) continue;
           if (this.formatRelativeTime(text, true) === null) continue;
           const parent = textNode.parentElement;
-          if (parent && parent.childElementCount === 0) {
+          if (parent && parent.childElementCount === 0 && !this.isExcludedElement(parent)) {
             this.processTimestampElement(parent, true);
           }
         }
@@ -1890,7 +2016,13 @@
       if (!this.canRun()) return;
       try {
         this.timestampState.forEach((state, el) => {
-          if (el && el.isConnected) this.processTimestampElement(el, !state.strict);
+          if (!el || !el.isConnected) return;
+          if (this.isExcludedElement(el)) {
+            if (state.applied && el.textContent === state.applied) el.textContent = state.original;
+            this.timestampState.delete(el);
+            return;
+          }
+          this.processTimestampElement(el, !state.strict);
         });
       } catch (_error) {}
       const now = Date.now();
@@ -1899,7 +2031,7 @@
       this.lastTimestampDiscovery = now;
       try {
         document.querySelectorAll(TIME_CONTAINER_SELECTOR).forEach((el) => {
-          this.processTimestampElement(el);
+          if (!this.isExcludedElement(el)) this.processTimestampElement(el);
         });
       } catch (_error) {}
       try {
@@ -1910,7 +2042,7 @@
           if (text.length < 4 || text.length > 30) continue;
           if (this.formatRelativeTime(text, true) === null) continue;
           const parent = textNode.parentElement;
-          if (!parent || parent.childElementCount > 0) continue;
+          if (!parent || parent.childElementCount > 0 || this.isExcludedElement(parent)) continue;
           this.processTimestampElement(parent, true);
         }
       } catch (_error) {}
@@ -1998,6 +2130,7 @@
 
     applyTextResult(job, translated, final) {
       if (!this.running) return;
+      if (job.node?.parentElement && this.isExcludedElement(job.node.parentElement)) return;
       const state = this.textState.get(job.node);
       if (!state || state.requestId !== job.requestId) return;
       state.inflightSig = "";
@@ -2025,6 +2158,7 @@
 
     applyAttrResult(job, translated, final) {
       if (!this.running) return;
+      if (this.isExcludedElement(job.element)) return;
       const bucket = this.attrState.get(job.element);
       if (!bucket || bucket.requestIds[job.attr] !== job.requestId) return;
       bucket.inflight[job.attr] = "";

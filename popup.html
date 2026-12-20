@@ -127,11 +127,17 @@
       background: var(--bg-2); color: var(--text);
       font-size: 13px; padding: 7px 9px; outline: none; max-width: 178px;
     }
+    textarea.exclude-input {
+      display: block; width: calc(100% - 26px); margin: 0 13px 12px; min-height: 76px;
+      resize: vertical; border: 1px solid var(--border-strong); border-radius: 10px;
+      background: var(--bg-2); color: var(--text); outline: none;
+      font-family: Consolas, monospace; font-size: 12px; line-height: 1.45; padding: 8px 9px;
+    }
     select { appearance: none; padding-right: 26px; cursor: pointer;
       background-image: linear-gradient(45deg, transparent 50%, var(--text-soft) 50%), linear-gradient(135deg, var(--text-soft) 50%, transparent 50%);
       background-position: calc(100% - 14px) 14px, calc(100% - 9px) 14px; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat;
     }
-    select:focus, input:focus { border-color: var(--accent-strong); box-shadow: 0 0 0 2px var(--accent-soft); }
+    select:focus, input:focus, textarea.exclude-input:focus { border-color: var(--accent-strong); box-shadow: 0 0 0 2px var(--accent-soft); }
 
     .bte-hidden-select { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; pointer-events: none; }
 
@@ -529,6 +535,11 @@
             <span class="row-label" data-i18n="genshinGlossary">Genshin glossary<span class="info"><span class="q">?</span><span class="tip" data-i18n="genshinGlossaryHint">Replaces Genshin Impact names, elements, reactions, nations, and NPCs with their official English terms. Only when translating to English.</span></span></span>
             <label class="switch" aria-label="Genshin glossary" data-i18n-aria="genshinGlossary"><input type="checkbox" id="genshinGlossaryToggle" /><span class="slider"></span></label>
           </div>
+        </section>
+        <div class="card-title" data-i18n="excludeElementsTitle">Excluded elements</div>
+        <section class="card">
+          <div class="hint" data-i18n="excludeSelectorsHint">One CSS selector per line. Matching elements and their children stay untranslated.</div>
+          <textarea id="excludeSelectorsInput" class="exclude-input" rows="4" spellcheck="false" placeholder=".example-class" data-i18n-ph="excludeSelectorsPlaceholder" aria-label="Excluded CSS selectors" data-i18n-aria="excludeSelectorsAria"></textarea>
         </section>
       </div>
     </div>

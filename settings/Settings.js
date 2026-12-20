@@ -24,10 +24,14 @@
     LOCAL_PAPAGO_CLIENTSECRET,
   ];
 
+  const MAX_EXCLUDE_SELECTORS = 50;
+  const MAX_EXCLUDE_SELECTOR_LENGTH = 500;
+
   const DEFAULT_SETTINGS = {
     enabled: true,
     targetLanguage: "en",
     engine: "auto",
+    excludeSelectors: [],
     deepl: {
       apiKey: "",
       endpointMode: "auto",
@@ -142,11 +146,27 @@
     return typeof value === "string" && value.trim() ? value.trim() : "en";
   }
 
+  function normalizeExcludeSelectors(value) {
+    if (!Array.isArray(value)) return [];
+    const selectors = [];
+    const seen = new Set();
+    for (const item of value) {
+      if (typeof item !== "string") continue;
+      const selector = item.trim();
+      if (!selector || selector.length > MAX_EXCLUDE_SELECTOR_LENGTH || seen.has(selector)) continue;
+      seen.add(selector);
+      selectors.push(selector);
+      if (selectors.length >= MAX_EXCLUDE_SELECTORS) break;
+    }
+    return selectors;
+  }
+
   function normalizeSettings(raw) {
     const merged = deepMerge(deepClone(DEFAULT_SETTINGS), raw || {});
     merged.enabled = merged.enabled !== false;
     merged.targetLanguage = normalizeLanguage(merged.targetLanguage);
     merged.engine = normalizeEngine(merged.engine);
+    merged.excludeSelectors = normalizeExcludeSelectors(merged.excludeSelectors);
     merged.deepl = merged.deepl || {};
     merged.deepl.apiKey = typeof merged.deepl.apiKey === "string" ? merged.deepl.apiKey.trim() : "";
     merged.deepl.endpointMode = normalizeEndpoint(merged.deepl.endpointMode);
