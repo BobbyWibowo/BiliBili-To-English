@@ -7,6 +7,7 @@
   const DEFAULT_MAX_ENTRIES = 10000;
   const DEFAULT_TTL_MS = 365 * 24 * 60 * 60 * 1000;
   const PERSIST_DEBOUNCE_MS = 500;
+  const HIT_PERSIST_DEBOUNCE_MS = 30000;
   const LOG_ROLL_CHARS = 256 * 1024;
   const MAX_LOG_KEYS = 8;
 
@@ -68,6 +69,7 @@
     constructor() {
       this.entries = new Map();
       this.pendingLog = new Map();
+      this.dirtyHits = new Set();
       this.bytes = 0;
       this.logCount = 0;
       this.maxBytes = DEFAULT_MAX_BYTES;
@@ -82,6 +84,7 @@
       this.flushPromise = null;
       this.flushPending = false;
       this.persistTimer = null;
+      this.hitPersistTimer = null;
     }
 
     ensureLoaded() {
@@ -141,11 +144,30 @@
       const removed = [];
       this.bytes = store.prune(this.entries, this.maxBytes, this.maxEntries, removed);
       if (removed.length) {
-        for (const key of removed) this.pendingLog.delete(key);
+        for (const key of removed) {
+          this.pendingLog.delete(key);
+          this.dirtyHits.delete(key);
+        }
         this.needsCompaction = true;
         this.dirty = true;
       }
       return removed;
+    }
+
+    clearHitTimer() {
+      if (!this.hitPersistTimer) return;
+      clearTimeout(this.hitPersistTimer);
+      this.hitPersistTimer = null;
+    }
+
+    scheduleHitPersist() {
+      if (this.hitPersistTimer) return;
+      this.hitPersistTimer = setTimeout(() => {
+        this.hitPersistTimer = null;
+        if (!this.dirtyHits.size) return;
+        this.dirty = true;
+        void this.flush();
+      }, HIT_PERSIST_DEBOUNCE_MS);
     }
 
     schedulePersist(delay) {
@@ -192,11 +214,23 @@
           for (const key of removed) this.pendingLog.delete(key);
         }
         this.pendingLog.clear();
+        this.dirtyHits.clear();
+        this.clearHitTimer();
         await store.writeSnapshot(this.entries);
         this.logCount = 0;
         this.needsCompaction = false;
         this.dirty = false;
         return;
+      }
+      if (this.dirtyHits.size) {
+        const now = Date.now();
+        for (const key of this.dirtyHits) {
+          const entry = this.entries.get(key);
+          if (!entry || entry.value == null || (entry.expiresAt && entry.expiresAt <= now)) continue;
+          this.pendingLog.set(key, entry);
+        }
+        this.dirtyHits.clear();
+        this.clearHitTimer();
       }
       if (!this.pendingLog.size) {
         this.dirty = false;
@@ -230,8 +264,7 @@
         }
         entry.updatedAt = now;
         entry.hits = (entry.hits || 0) + 1;
-        this.pendingLog.set(key, entry);
-        this.dirty = true;
+        this.dirtyHits.add(key);
         out[key] = {
           value: entry.value,
           updatedAt: entry.updatedAt,
@@ -244,7 +277,7 @@
         this.dirty = true;
       }
       if (this.needsCompaction) await this.flush();
-      else if (this.dirty) this.schedulePersist();
+      else if (this.dirtyHits.size) this.scheduleHitPersist();
       return { ok: true, entries: out };
     }
 
@@ -265,6 +298,7 @@
         };
         this.entries.set(item.key, entry);
         this.pendingLog.set(item.key, entry);
+        this.dirtyHits.delete(item.key);
         changed = true;
       }
       if (!changed) return { ok: true };
@@ -287,6 +321,7 @@
         if (parsed && parsed.targetLanguage === target) continue;
         this.entries.delete(key);
         this.pendingLog.delete(key);
+        this.dirtyHits.delete(key);
         removed += 1;
       }
       if (removed) {
@@ -313,8 +348,10 @@
         clearTimeout(this.persistTimer);
         this.persistTimer = null;
       }
+      this.clearHitTimer();
       this.entries.clear();
       this.pendingLog.clear();
+      this.dirtyHits.clear();
       this.bytes = 0;
       this.logCount = 0;
       this.dirty = false;
