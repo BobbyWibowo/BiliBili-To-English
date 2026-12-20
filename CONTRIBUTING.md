@@ -16,7 +16,8 @@ settings/Settings.js       defaults, validation, storage
 translation/
   TranslationManager.js    batching, caching, fallback chain, text post-processing
   properNouns.js           Wikidata name lookup (opt-in)
-  hoyoverseGlossary.js       bundled CN-to-EN HoYoverse glossary (opt-in)
+  glossaries/              per-game CN-to-EN HoYoverse glossary data (opt-in)
+  hoyoverseGlossary.js     glossary matcher/tokenizer (opt-in)
   engines/                 one file per service + throttle.js (shared pacing)
 dom/DomTranslator.js       page scanning and text replacement
 captions/
