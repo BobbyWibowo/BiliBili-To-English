@@ -85,7 +85,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     cacheCompaction = new Promise((resolve) => chrome.storage.sync.get(SETTINGS_KEY, resolve))
       .then((data) => {
         const cache = data && data[SETTINGS_KEY] && data[SETTINGS_KEY].cache;
-        return store.compact(cache && cache.maxBytes);
+        return store.compact(cache && cache.maxBytes, cache && cache.maxEntries);
       })
       .catch(() => {})
       .finally(() => {

@@ -26,6 +26,9 @@
 
   const MAX_EXCLUDE_SELECTORS = 50;
   const MAX_EXCLUDE_SELECTOR_LENGTH = 500;
+  const LEGACY_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const LEGACY_CACHE_MAX_ENTRIES = 2000;
+  const LEGACY_CACHE_MAX_BYTES = 4 * 1024 * 1024;
 
   const DEFAULT_SETTINGS = {
     enabled: true,
@@ -36,6 +39,7 @@
       apiKey: "",
       endpointMode: "auto",
       fallbackToGoogle: true,
+      fallbackToMicrosoft: true,
       optimizeUsage: false,
     },
     microsoft: {
@@ -78,9 +82,9 @@
     },
     cache: {
       enabled: true,
-      ttlMs: 7 * 24 * 60 * 60 * 1000,
-      maxEntries: 2000,
-      maxBytes: 4 * 1024 * 1024,
+      ttlMs: 365 * 24 * 60 * 60 * 1000,
+      maxEntries: 10000,
+      maxBytes: 10 * 1024 * 1024,
     },
     learn: {
       blurCaption: false,
@@ -171,6 +175,7 @@
     merged.deepl.apiKey = typeof merged.deepl.apiKey === "string" ? merged.deepl.apiKey.trim() : "";
     merged.deepl.endpointMode = normalizeEndpoint(merged.deepl.endpointMode);
     merged.deepl.fallbackToGoogle = merged.deepl.fallbackToGoogle !== false;
+    merged.deepl.fallbackToMicrosoft = merged.deepl.fallbackToMicrosoft !== false;
     merged.deepl.optimizeUsage = merged.deepl.optimizeUsage === true;
     merged.microsoft = merged.microsoft || {};
     merged.microsoft.apiKey = typeof merged.microsoft.apiKey === "string" ? merged.microsoft.apiKey.trim() : "";
@@ -292,6 +297,25 @@
       let syncCurrent = syncData;
       if (syncData[STORAGE_KEY] && typeof syncData[STORAGE_KEY] === "object") {
         const storedNormalized = normalizeSettings(this.migrate(syncData, {}));
+        const storedV2 = syncData[STORAGE_KEY];
+        const storedCache = storedV2.cache;
+        if (storedCache && typeof storedCache === "object") {
+          const legacyCache = { ...storedNormalized.cache };
+          let legacyCacheChanged = false;
+          if (storedCache.ttlMs === LEGACY_CACHE_TTL_MS) {
+            legacyCache.ttlMs = LEGACY_CACHE_TTL_MS;
+            legacyCacheChanged = true;
+          }
+          if (storedCache.maxEntries === LEGACY_CACHE_MAX_ENTRIES) {
+            legacyCache.maxEntries = LEGACY_CACHE_MAX_ENTRIES;
+            legacyCacheChanged = true;
+          }
+          if (storedCache.maxBytes === LEGACY_CACHE_MAX_BYTES) {
+            legacyCache.maxBytes = LEGACY_CACHE_MAX_BYTES;
+            legacyCacheChanged = true;
+          }
+          if (legacyCacheChanged) storedNormalized.cache = legacyCache;
+        }
         syncCurrent = {
           ...syncData,
           [STORAGE_KEY]: this.stripCredentialFields(storedNormalized),
@@ -392,7 +416,30 @@
       if (!Object.prototype.hasOwnProperty.call(storedV2, "strictCreatorMode")) {
         merged.strictCreatorMode = false;
       }
+      const storedCache = storedV2 && storedV2.cache;
+      if (storedCache && typeof storedCache === "object") {
+        merged.cache = merged.cache || {};
+        if (storedCache.ttlMs === LEGACY_CACHE_TTL_MS) {
+          merged.cache.ttlMs = DEFAULT_SETTINGS.cache.ttlMs;
+        }
+        if (storedCache.maxEntries === LEGACY_CACHE_MAX_ENTRIES) {
+          merged.cache.maxEntries = DEFAULT_SETTINGS.cache.maxEntries;
+        }
+        if (storedCache.maxBytes === LEGACY_CACHE_MAX_BYTES) {
+          merged.cache.maxBytes = DEFAULT_SETTINGS.cache.maxBytes;
+        }
+      }
       merged.deepl = merged.deepl || {};
+      const storedDeepl = storedV2 && storedV2.deepl;
+      if (
+        storedDeepl &&
+        typeof storedDeepl === "object" &&
+        !Object.prototype.hasOwnProperty.call(storedDeepl, "fallbackToMicrosoft")
+      ) {
+        const legacyFallback = storedDeepl.fallbackToGoogle !== false;
+        merged.deepl.fallbackToGoogle = legacyFallback;
+        merged.deepl.fallbackToMicrosoft = legacyFallback;
+      }
       merged.deepl.apiKey = (localData && localData[LOCAL_DEEPL_KEY]) || merged.deepl.apiKey || "";
       merged.microsoft = merged.microsoft || {};
       merged.microsoft.apiKey =

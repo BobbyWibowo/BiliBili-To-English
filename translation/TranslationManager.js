@@ -52,12 +52,12 @@
 
   class LruCache {
     constructor(limit) {
-      this.limit = Math.max(50, limit || 2000);
+      this.limit = Math.max(50, limit || 10000);
       this.map = new Map();
     }
 
     setLimit(limit) {
-      this.limit = Math.max(50, limit || 2000);
+      this.limit = Math.max(50, limit || 10000);
       this.prune();
     }
 
@@ -113,7 +113,7 @@
         youdao: youdaoEngine,
         papago: papagoEngine,
       };
-      this.memoryCache = new LruCache(2000);
+      this.memoryCache = new LruCache(10000);
       this.persistentCache = new Map();
       this.sessionCache = new Map();
       this.sessionBytes = 0;
@@ -829,7 +829,8 @@
     resolveEngineChain(settings, options) {
       const selected = (options && options.engine) || settings.engine || "google";
       const chain = [];
-      const deeplFallbackEnabled = settings?.deepl?.fallbackToGoogle !== false;
+      const deeplFallbackToGoogle = settings?.deepl?.fallbackToGoogle !== false;
+      const deeplFallbackToMicrosoft = settings?.deepl?.fallbackToMicrosoft !== false;
       const isConfigured = (name) => {
         if (name === "deepl") {
           return !!(settings.deepl && settings.deepl.apiKey && settings.deepl.apiKey.trim());
@@ -875,10 +876,8 @@
 
       add(selected);
       if (selected === "deepl") {
-        if (deeplFallbackEnabled) {
-          add("microsoft");
-          add("google");
-        }
+        if (deeplFallbackToGoogle) add("google");
+        if (deeplFallbackToMicrosoft) add("microsoft");
       } else if (selected === "yandex") {
         add("microsoft");
         add("google");
@@ -914,9 +913,11 @@
       if (chain.length) return chain[0];
       const deeplKey = settings.deepl && settings.deepl.apiKey ? settings.deepl.apiKey.trim() : "";
       if (deeplKey) return "deepl";
-      if (settings.deepl && settings.deepl.fallbackToGoogle !== false) {
-        if (this.engines.microsoft) return "microsoft";
-        if (this.engines.google) return "google";
+      if (settings.deepl && settings.deepl.fallbackToGoogle !== false && this.engines.google) {
+        return "google";
+      }
+      if (settings.deepl && settings.deepl.fallbackToMicrosoft !== false && this.engines.microsoft) {
+        return "microsoft";
       }
       return null;
     }
@@ -1110,11 +1111,25 @@
       this.persistBytes += bytes;
       this.memoryCache.set(key, entry);
       this.persistentCache.set(key, entry);
+      const cacheSettings = (this.settings && this.settings.cache) || {};
+      const maxBytes =
+        Number.isFinite(cacheSettings.maxBytes) && cacheSettings.maxBytes > 64 * 1024
+          ? cacheSettings.maxBytes
+          : ROOT.CacheStore?.DEFAULT_MAX_BYTES || 10 * 1024 * 1024;
+      const maxEntries =
+        Number.isFinite(cacheSettings.maxEntries) && cacheSettings.maxEntries >= 100
+          ? Math.floor(cacheSettings.maxEntries)
+          : ROOT.CacheStore?.DEFAULT_MAX_ENTRIES || 10000;
+      if (this.persistBytes > maxBytes || this.persistentCache.size > maxEntries) {
+        this.prunePersistentCache();
+      }
       if (isNegative) return;
-      this.sessionLog.set(key, entry);
-      this.logDirty = true;
-      this.persistDirty += 1;
-      this.schedulePersist();
+      if (this.persistentCache.get(key) === entry) {
+        this.sessionLog.set(key, entry);
+        this.logDirty = true;
+        this.persistDirty += 1;
+        this.schedulePersist();
+      }
     }
 
     touchPersistent(key, entry) {
@@ -1130,7 +1145,16 @@
     prunePersistentCache() {
       if (!ROOT.CacheStore) return;
       const cacheSettings = (this.settings && this.settings.cache) || {};
-      this.persistBytes = ROOT.CacheStore.prune(this.persistentCache, cacheSettings.maxBytes);
+      this.persistBytes = ROOT.CacheStore.prune(
+        this.persistentCache,
+        cacheSettings.maxBytes,
+        cacheSettings.maxEntries
+      );
+      if (this.memoryCache && this.memoryCache.map) {
+        for (const key of Array.from(this.memoryCache.map.keys())) {
+          if (!this.persistentCache.has(key)) this.memoryCache.delete(key);
+        }
+      }
     }
 
     schedulePersist() {

@@ -6,6 +6,7 @@
   "author": "LazyScar",
   "permissions": [
     "storage",
+    "unlimitedStorage",
     "activeTab",
     "tabs",
     "scripting"
@@ -114,7 +115,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "bilibili-to-english-fork@bobbywibowo.dev",
-      "strict_min_version": "128.0",
+      "strict_min_version": "142.0",
       "update_url": "https://github.com/BobbyWibowo/BiliBili-To-English/releases/download/firefox-build/updates.json",
       "data_collection_permissions": {
         "required": [

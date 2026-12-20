@@ -29,6 +29,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     deeplMenuRow: document.getElementById("deeplMenuRow"),
     deeplKey: document.getElementById("deeplKey"),
     deeplEndpoint: document.getElementById("deeplEndpoint"),
+    deeplFallbackGoogle: document.getElementById("deeplFallbackGoogle"),
     deeplFallback: document.getElementById("deeplFallback"),
     deeplOptimize: document.getElementById("deeplOptimize"),
     baiduMenuRow: document.getElementById("baiduMenuRow"),
@@ -733,7 +734,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     setEngineDropdown(settings.engine || "google");
     els.deeplKey.value = settings.deepl?.apiKey || "";
     els.deeplEndpoint.value = settings.deepl?.endpointMode || "auto";
-    els.deeplFallback.checked = settings.deepl?.fallbackToGoogle !== false;
+    els.deeplFallbackGoogle.checked = settings.deepl?.fallbackToGoogle !== false;
+    els.deeplFallback.checked = settings.deepl?.fallbackToMicrosoft !== false;
     els.deeplOptimize.checked = settings.deepl?.optimizeUsage === true;
     els.deeplMenuRow.style.display = settings.engine === "deepl" ? "flex" : "none";
     els.baiduAppid.value = settings.baidu?.appid || "";
@@ -945,8 +947,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.deeplEndpoint.addEventListener("change", () => {
     persist({ deepl: { endpointMode: els.deeplEndpoint.value } });
   });
+  els.deeplFallbackGoogle.addEventListener("change", () => {
+    persist({ deepl: { fallbackToGoogle: els.deeplFallbackGoogle.checked } });
+  });
   els.deeplFallback.addEventListener("change", () => {
-    persist({ deepl: { fallbackToGoogle: els.deeplFallback.checked } });
+    persist({ deepl: { fallbackToMicrosoft: els.deeplFallback.checked } });
   });
   els.deeplKey.addEventListener("change", () => {
     persist({ deepl: { apiKey: els.deeplKey.value.trim() } });

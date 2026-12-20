@@ -8,7 +8,8 @@
   const LOG_PREFIX = "bteCacheV3:log:";
   const LEGACY_KEY = "btePersistentCacheV2";
   const NEGATIVE = "__BTE_NO_TRANSLATION__";
-  const DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
+  const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+  const DEFAULT_MAX_ENTRIES = 10000;
   const HIT_WEIGHT_MS = 30 * 60 * 1000;
 
   function local() {
@@ -42,7 +43,7 @@
   }
 
   function entryBytes(key, value) {
-    return (String(key).length + String(value == null ? "" : value).length) * 2;
+    return (String(key).length + String(value == null ? "" : value).length) * 2 + 48;
   }
 
   function mergeEntry(map, key, entry) {
@@ -110,7 +111,7 @@
     return decodeAll((await getAll()) || {});
   }
 
-  function prune(entries, maxBytes) {
+  function prune(entries, maxBytes, maxEntries) {
     const now = Date.now();
     let total = 0;
     entries.forEach((entry, key) => {
@@ -120,24 +121,35 @@
       }
       total += entryBytes(key, entry.value);
     });
-    const budget = Number.isFinite(maxBytes) && maxBytes > 64 * 1024 ? maxBytes : DEFAULT_MAX_BYTES;
-    if (total <= budget) return total;
+    const byteBudget =
+      Number.isFinite(maxBytes) && maxBytes > 64 * 1024 ? maxBytes : DEFAULT_MAX_BYTES;
+    const entryBudget =
+      Number.isFinite(maxEntries) && maxEntries >= 100
+        ? Math.floor(maxEntries)
+        : DEFAULT_MAX_ENTRIES;
+    const overBytes = total > byteBudget;
+    const overEntries = entries.size > entryBudget;
+    if (!overBytes && !overEntries) return total;
     const score = (entry) => (entry.updatedAt || 0) + (entry.hits || 0) * HIT_WEIGHT_MS;
     const sorted = Array.from(entries.entries()).sort((a, b) => score(a[1]) - score(b[1]));
-    const target = budget * 0.8;
+    const targetBytes = byteBudget * 0.8;
+    const targetEntries = Math.floor(entryBudget * 0.8);
     for (const [key, entry] of sorted) {
-      if (total <= target) break;
+      const bytesDone = !overBytes || total <= targetBytes;
+      const entriesDone = !overEntries || entries.size <= targetEntries;
+      if (bytesDone && entriesDone) break;
+      if (entries.size <= 1 && total <= byteBudget && entries.size <= entryBudget) break;
       total -= entryBytes(key, entry.value);
       entries.delete(key);
     }
     return total;
   }
 
-  async function compact(maxBytes) {
+  async function compact(maxBytes, maxEntries) {
     const data = await getAll();
     if (!data) return;
     const { entries, logKeys, legacy } = decodeAll(data);
-    prune(entries, maxBytes);
+    prune(entries, maxBytes, maxEntries);
     await call("set", { [BASE_KEY]: encodeRows(entries) });
     const stale = logKeys.concat(legacy ? [LEGACY_KEY] : []);
     if (stale.length) await call("remove", stale);
@@ -163,6 +175,8 @@
     BASE_KEY,
     LOG_PREFIX,
     LEGACY_KEY,
+    DEFAULT_MAX_BYTES,
+    DEFAULT_MAX_ENTRIES,
     isCacheKey,
     entryBytes,
     encodeRows,
