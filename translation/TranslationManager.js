@@ -108,6 +108,8 @@
       this.EPHEMERAL_AREAS = new Set(["danmaku", "comments"]);
       this.seenCounts = new Map();
       this.SEEN_COUNTS_MAX = 4000;
+      this.pendingCachePuts = new Map();
+      this.cachePutScheduled = false;
       this.pendingPersistRequests = new Set();
       this.pending = new Map();
       this.pendingDeferreds = new Set();
@@ -329,6 +331,8 @@
         this.singleQueueTimer = null;
       }
       this.settlePendingWork();
+      this.pendingCachePuts.clear();
+      this.cachePutScheduled = false;
     }
 
     normalizeWhitespacePreservingLines(text) {
@@ -1027,14 +1031,25 @@
       return out;
     }
 
-    sendCachePut(key, value, ttlMs) {
-      const request = this.sendCacheMessage({
-        type: "bte:cachePut",
-        entries: [{ key, value, ttlMs }],
-      })
+    queueCachePut(key, value, ttlMs) {
+      this.pendingCachePuts.set(key, { key, value, ttlMs });
+      if (this.cachePutScheduled) return;
+      this.cachePutScheduled = true;
+      queueMicrotask(() => {
+        this.cachePutScheduled = false;
+        void this.flushCachePuts();
+      });
+    }
+
+    flushCachePuts() {
+      if (!this.pendingCachePuts.size) return Promise.resolve();
+      const entries = Array.from(this.pendingCachePuts.values());
+      this.pendingCachePuts.clear();
+      const request = this.sendCacheMessage({ type: "bte:cachePut", entries })
         .catch(() => {})
         .finally(() => this.pendingPersistRequests.delete(request));
       this.pendingPersistRequests.add(request);
+      return request;
     }
 
     repairCachedCase(key, entry) {
@@ -1116,7 +1131,7 @@
         const area = options && options.area;
         if (!this.isWorthPersisting(this._keyText(key), area)) return;
       }
-      this.sendCachePut(key, value, ttlMs);
+      this.queueCachePut(key, value, ttlMs);
     }
 
     storeNegativeCache(key) {
@@ -1124,8 +1139,11 @@
     }
 
     flushPersist() {
-      if (!this.pendingPersistRequests.size) return Promise.resolve();
-      return Promise.all(Array.from(this.pendingPersistRequests));
+      const flushed = this.flushCachePuts();
+      const pending = this.pendingPersistRequests.size
+        ? Promise.all(Array.from(this.pendingPersistRequests))
+        : Promise.resolve();
+      return Promise.all([flushed, pending]);
     }
 
     settlePendingWork() {
@@ -1152,6 +1170,8 @@
       this.sessionBytes = 0;
       this.memoryCache.clear();
       this.seenCounts.clear();
+      this.pendingCachePuts.clear();
+      this.cachePutScheduled = false;
       this.pending.clear();
       this.knownOutputs.clear();
       this.failureBackoff.clear();
