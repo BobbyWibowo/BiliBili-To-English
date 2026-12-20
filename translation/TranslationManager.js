@@ -4,6 +4,7 @@
   const NEGATIVE_CACHE_SENTINEL = "__BTE_NO_TRANSLATION__";
   const NEGATIVE_CACHE_TTL_MS = 2 * 60 * 1000;
   const CACHE_KEY_VERSION = "v1";
+  const CACHE_GET_BATCH_SIZE = 300;
 
   const COUNT_LABEL_MAX_CHARS = 4;
   const COUNT_UNIT_VALUE = {
@@ -1022,18 +1023,21 @@
       const out = new Map();
       if (!keys.length || !this.settings?.cache?.enabled) return out;
       const unique = Array.from(new Set(keys));
-      const response = await this.sendCacheMessage({ type: "bte:cacheGet", keys: unique });
-      if (!response || !response.ok || !response.entries) return out;
-      for (const [key, raw] of Object.entries(response.entries)) {
-        if (!raw || raw.value == null) continue;
-        const entry = {
-          value: raw.value,
-          updatedAt: raw.updatedAt || 0,
-          expiresAt: raw.expiresAt || 0,
-          hits: raw.hits || 0,
-        };
-        if (this.isExpired(entry)) continue;
-        out.set(key, entry);
+      for (let offset = 0; offset < unique.length; offset += CACHE_GET_BATCH_SIZE) {
+        const batch = unique.slice(offset, offset + CACHE_GET_BATCH_SIZE);
+        const response = await this.sendCacheMessage({ type: "bte:cacheGet", keys: batch });
+        if (!response || !response.ok || !response.entries) continue;
+        for (const [key, raw] of Object.entries(response.entries)) {
+          if (!raw || raw.value == null) continue;
+          const entry = {
+            value: raw.value,
+            updatedAt: raw.updatedAt || 0,
+            expiresAt: raw.expiresAt || 0,
+            hits: raw.hits || 0,
+          };
+          if (this.isExpired(entry)) continue;
+          out.set(key, entry);
+        }
       }
       return out;
     }
@@ -1589,15 +1593,15 @@
       }
 
       if (cacheCandidates.length) {
-        const requestedKeys = [];
+        const requestedKeys = new Set();
         for (const candidate of cacheCandidates) {
           for (const engineName of engineChain) {
-            requestedKeys.push(
+            requestedKeys.add(
               this.buildKey(engineName, sourceLanguage, targetLanguage, candidate.prepared)
             );
           }
         }
-        const persistentHits = await this.fetchPersistentEntries(requestedKeys);
+        const persistentHits = await this.fetchPersistentEntries(Array.from(requestedKeys));
         for (const candidate of cacheCandidates) {
           const { index, normalizedRaw, prepared, primaryKey } = candidate;
           let cacheHit = false;
