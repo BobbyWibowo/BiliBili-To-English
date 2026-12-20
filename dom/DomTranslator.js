@@ -267,6 +267,31 @@
       this.queueFullRescan();
     }
 
+    isValidExcludeSelector(selector) {
+      try {
+        document.querySelector(selector);
+        return true;
+      } catch (_error) {
+      }
+      try {
+        if (
+          typeof CSS !== "undefined" &&
+          CSS &&
+          typeof CSS.supports === "function" &&
+          CSS.supports(`selector(${selector})`)
+        ) {
+          return true;
+        }
+      } catch (_error) {
+      }
+      try {
+        const probe = document.createElement("div");
+        return !!(probe.matches && probe.matches(selector));
+      } catch (_error) {
+        return false;
+      }
+    }
+
     compileExcludeSelectors() {
       const raw = Array.isArray(this.settings?.excludeSelectors) ? this.settings.excludeSelectors : [];
       const valid = [];
@@ -275,11 +300,9 @@
         if (typeof item !== "string") continue;
         const selector = item.trim();
         if (!selector || selector.length > 500 || seen.has(selector)) continue;
-        try {
-          document.querySelector(selector);
+        if (this.isValidExcludeSelector(selector)) {
           seen.add(selector);
           valid.push(selector);
-        } catch (_error) {
         }
         if (valid.length >= 50) break;
       }
@@ -291,12 +314,31 @@
       for (const selector of this.excludeSelectors) {
         let el = element;
         while (el) {
+          let matched = false;
           try {
-            if (el.closest && el.closest(selector)) return true;
+            matched = !!(el.closest && el.closest(selector));
           } catch (_error) {
           }
+          if (!matched) {
+            try {
+              matched = !!(el.matches && el.matches(selector));
+            } catch (_error) {
+            }
+          }
+          if (matched) return true;
           const root = el.getRootNode ? el.getRootNode() : null;
-          el = root && root.host ? root.host : null;
+          if (root && root.host) {
+            if (selector === ":host") return true;
+            if (selector.startsWith(":host(") && selector.endsWith(")")) {
+              try {
+                if (root.host.matches && root.host.matches(selector.slice(6, -1))) return true;
+              } catch (_error) {
+              }
+            }
+            el = root.host;
+          } else {
+            el = null;
+          }
         }
       }
       return false;
@@ -2052,7 +2094,9 @@
       } catch (_error) {}
       try {
         root.querySelectorAll("*").forEach((el) => {
-          if (el.shadowRoot) this.scanShadowRootTimestamps(el.shadowRoot, (depth || 0) + 1);
+          if (el.shadowRoot && !this.isExcludedElement(el)) {
+            this.scanShadowRootTimestamps(el.shadowRoot, (depth || 0) + 1);
+          }
         });
       } catch (_error) {}
     }
@@ -2104,6 +2148,7 @@
     getPriorityBucket(element) {
       const el = element?.nodeType === Node.ELEMENT_NODE ? element : element?.parentElement;
       if (!el || !el.getBoundingClientRect) return 0;
+      if (this.isExcludedElement(el)) return 0;
       if (this.isCreatorRoute() && this.matchesCreatorPriority(el)) return 3;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || document.documentElement.clientHeight || 0;
@@ -2426,6 +2471,7 @@
 
     recordSpacingParent(node) {
       let el = node && node.parentElement;
+      if (!el || this.isExcludedElement(el)) return;
       let depth = 0;
       while (el && depth < 4) {
         this.spacingParents.add(el);
@@ -2444,6 +2490,7 @@
 
     enforceSiblingSpacing(parent) {
       if (!parent || !parent.isConnected || !parent.childNodes || parent.childNodes.length < 2) return;
+      if (this.isExcludedElement(parent) || this.shouldSkipElement(parent)) return;
       const nodes = Array.from(parent.childNodes);
       for (let i = 0; i < nodes.length - 1; i += 1) {
         const leftNode = nodes[i];

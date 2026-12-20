@@ -11,6 +11,7 @@
   const LOCAL_YOUDAO_APPSECRET = "bteYoudaoAppSecret";
   const LOCAL_PAPAGO_CLIENTID = "btePapagoClientId";
   const LOCAL_PAPAGO_CLIENTSECRET = "btePapagoClientSecret";
+  const LOCAL_EXCLUDE_SELECTORS_KEY = "bteExcludeSelectors";
   const PERSISTENT_CACHE_KEY = "btePersistentCacheV2";
   const LOCAL_CREDENTIAL_KEYS = [
     LOCAL_DEEPL_KEY,
@@ -23,6 +24,7 @@
     LOCAL_PAPAGO_CLIENTID,
     LOCAL_PAPAGO_CLIENTSECRET,
   ];
+  const LOCAL_STORAGE_KEYS = LOCAL_CREDENTIAL_KEYS.concat(LOCAL_EXCLUDE_SELECTORS_KEY);
 
   const MAX_EXCLUDE_SELECTORS = 50;
   const MAX_EXCLUDE_SELECTOR_LENGTH = 500;
@@ -247,17 +249,21 @@
 
   function storageSet(area, payload) {
     const storage = getStorage(area);
-    if (!storage) return Promise.resolve();
+    if (!storage) return Promise.resolve({ ok: true });
     return new Promise((resolve) => {
       try {
         storage.set(payload, () => {
           const err = globalThis.chrome.runtime && globalThis.chrome.runtime.lastError;
-          if (err) console.warn(`BTE settings: storage.${area}.set failed:`, err.message || err);
-          resolve();
+          if (err) {
+            console.warn(`BTE settings: storage.${area}.set failed:`, err.message || err);
+            resolve({ ok: false, error: String(err.message || err) });
+            return;
+          }
+          resolve({ ok: true });
         });
       } catch (error) {
         console.warn(`BTE settings: storage.${area}.set failed:`, error);
-        resolve();
+        resolve({ ok: false, error: String(error) });
       }
     });
   }
@@ -283,6 +289,7 @@
       this.handleStorageChange = this.handleStorageChange.bind(this);
       this.initialized = false;
       this.storageListenerAttached = false;
+      this.lastPersistError = null;
     }
 
     async initialize() {
@@ -291,7 +298,7 @@
       }
       const [syncData, localData] = await Promise.all([
         storageGet("sync", [STORAGE_KEY, "enabled", "selectedLanguage", "language", "darkMode"]),
-        storageGet("local", LOCAL_CREDENTIAL_KEYS),
+        storageGet("local", LOCAL_STORAGE_KEYS),
       ]);
       const migrated = this.migrate(syncData, localData);
       this.settings = normalizeSettings(migrated);
@@ -317,9 +324,13 @@
           }
           if (legacyCacheChanged) storedNormalized.cache = legacyCache;
         }
+        const storedSync = this.stripSyncFields(storedNormalized);
+        if (Object.prototype.hasOwnProperty.call(storedV2, "excludeSelectors")) {
+          storedSync.excludeSelectors = storedV2.excludeSelectors;
+        }
         syncCurrent = {
           ...syncData,
-          [STORAGE_KEY]: this.stripCredentialFields(storedNormalized),
+          [STORAGE_KEY]: storedSync,
           enabled: this.settings.enabled,
           selectedLanguage: this.settings.targetLanguage,
           language: this.settings.targetLanguage,
@@ -327,8 +338,9 @@
         };
       }
       const localCurrent = {};
-      LOCAL_CREDENTIAL_KEYS.forEach((key) => {
-        localCurrent[key] = localData[key] ?? "";
+      LOCAL_STORAGE_KEYS.forEach((key) => {
+        localCurrent[key] =
+          localData[key] ?? (key === LOCAL_EXCLUDE_SELECTORS_KEY ? [] : "");
       });
       // Only written when something changed: sync storage has an hourly write quota.
       await this.persist(this.settings, { silent: true, current: { sync: syncCurrent, local: localCurrent } });
@@ -370,7 +382,7 @@
     async refresh() {
       const [syncData, localData] = await Promise.all([
         storageGet("sync", [STORAGE_KEY, "enabled", "selectedLanguage", "language", "darkMode"]),
-        storageGet("local", LOCAL_CREDENTIAL_KEYS),
+        storageGet("local", LOCAL_STORAGE_KEYS),
       ]);
       this.settings = normalizeSettings(this.migrate(syncData, localData));
       this.initialized = true;
@@ -483,6 +495,14 @@
         }
         delete merged.learn.genshinGlossary;
       }
+      if (
+        localData &&
+        Object.prototype.hasOwnProperty.call(localData, LOCAL_EXCLUDE_SELECTORS_KEY)
+      ) {
+        merged.excludeSelectors = localData[LOCAL_EXCLUDE_SELECTORS_KEY];
+      } else if (storedV2 && Object.prototype.hasOwnProperty.call(storedV2, "excludeSelectors")) {
+        merged.excludeSelectors = storedV2.excludeSelectors;
+      }
       return merged;
     }
 
@@ -508,8 +528,14 @@
       return safe;
     }
 
-    async persist(settings, options) {
+    stripSyncFields(settings) {
       const safe = this.stripCredentialFields(settings);
+      delete safe.excludeSelectors;
+      return safe;
+    }
+
+    async persist(settings, options) {
+      const safe = this.stripSyncFields(settings);
       const deeplKey = settings.deepl?.apiKey || "";
       const microsoftKey = settings.microsoft?.apiKey || "";
       const microsoftRegion = settings.microsoft?.region || "";
@@ -536,6 +562,9 @@
         [LOCAL_YOUDAO_APPSECRET]: youdaoAppSecret,
         [LOCAL_PAPAGO_CLIENTID]: papagoClientId,
         [LOCAL_PAPAGO_CLIENTSECRET]: papagoClientSecret,
+        [LOCAL_EXCLUDE_SELECTORS_KEY]: Array.isArray(settings.excludeSelectors)
+          ? settings.excludeSelectors
+          : [],
       };
       const current = options && options.current;
       const unchanged = (stored, payload) =>
@@ -543,7 +572,10 @@
       const writes = [];
       if (!current || !unchanged(current.sync, syncPayload)) writes.push(storageSet("sync", syncPayload));
       if (!current || !unchanged(current.local, localPayload)) writes.push(storageSet("local", localPayload));
-      await Promise.all(writes);
+      const results = await Promise.all(writes);
+      const failed = results.find((result) => result && result.ok === false);
+      this.lastPersistError = failed ? failed.error || "Storage write failed" : null;
+      if (failed) console.warn("BTE settings: persistence failed:", failed.error);
       if (!options || !options.silent) {
         this.emit(settings);
       }
@@ -558,7 +590,7 @@
           Object.prototype.hasOwnProperty.call(changes, "language"));
       const localChanged =
         areaName === "local" &&
-        LOCAL_CREDENTIAL_KEYS.some((key) => Object.prototype.hasOwnProperty.call(changes, key));
+        LOCAL_STORAGE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(changes, key));
       if (!syncChanged && !localChanged) return;
       const latest = await this.refresh();
       this.emit(latest);
@@ -588,6 +620,7 @@
     LOCAL_YOUDAO_APPSECRET,
     LOCAL_PAPAGO_CLIENTID,
     LOCAL_PAPAGO_CLIENTSECRET,
+    LOCAL_EXCLUDE_SELECTORS_KEY,
     PERSISTENT_CACHE_KEY,
   };
   ROOT.SettingsManager = SettingsManager;

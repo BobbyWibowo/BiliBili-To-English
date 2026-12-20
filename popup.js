@@ -838,6 +838,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       type: "bte:updateSettings",
       payload: partial,
     });
+    if (settingsManager.lastPersistError) {
+      showHint(I18N.hintSaveFailed || "Couldn't save settings", 3000);
+      return;
+    }
     showHint(hint || I18N.hintSaved || "Saved");
   }
 
