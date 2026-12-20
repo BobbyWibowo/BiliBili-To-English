@@ -112,6 +112,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case "bte:cacheCompact":
       work = service.compact();
       break;
+    case "bte:cacheFlush":
+      work = service.flush().then(() => ({ ok: true }));
+      break;
     default:
       return false;
   }

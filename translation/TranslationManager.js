@@ -1189,7 +1189,8 @@
       const pending = this.pendingPersistRequests.size
         ? Promise.all(Array.from(this.pendingPersistRequests))
         : Promise.resolve();
-      return Promise.all([flushed, pending]);
+      const backgroundFlush = this.sendCacheMessage({ type: "bte:cacheFlush" });
+      return Promise.all([flushed, pending, backgroundFlush]);
     }
 
     settlePendingWork() {
