@@ -82,7 +82,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     verNew: document.getElementById("verNew"),
     fitTextToggle: document.getElementById("fitTextToggle"),
     properNounsToggle: document.getElementById("properNounsToggle"),
-    genshinGlossaryToggle: document.getElementById("genshinGlossaryToggle"),
+    hoyoverseGlossaryToggle: document.getElementById("hoyoverseGlossaryToggle"),
     excludeSelectorsInput: document.getElementById("excludeSelectorsInput"),
   };
 
@@ -810,9 +810,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (els.hoverTranslateToggle) els.hoverTranslateToggle.checked = settings.learn?.hoverTranslate === true;
     if (els.fitTextToggle) els.fitTextToggle.checked = settings.learn?.fitText === true;
     if (els.properNounsToggle) els.properNounsToggle.checked = settings.learn?.properNouns === true;
-    if (els.genshinGlossaryToggle) {
-      els.genshinGlossaryToggle.checked = settings.learn?.genshinGlossary === true;
-      els.genshinGlossaryToggle.disabled = !isEnglishTarget(settings.targetLanguage || "en");
+    if (els.hoyoverseGlossaryToggle) {
+      els.hoyoverseGlossaryToggle.checked = settings.learn?.hoyoverseGlossary === true;
+      els.hoyoverseGlossaryToggle.disabled = !isEnglishTarget(settings.targetLanguage || "en");
     }
     if (els.excludeSelectorsInput) {
       const selectors = Array.isArray(settings.excludeSelectors) ? settings.excludeSelectors : [];
@@ -1081,9 +1081,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.properNounsToggle?.addEventListener("change", () =>
     persist({ learn: { properNouns: els.properNounsToggle.checked } })
   );
-  els.genshinGlossaryToggle?.addEventListener("change", () => {
-    if (els.genshinGlossaryToggle.disabled) return;
-    persist({ learn: { genshinGlossary: els.genshinGlossaryToggle.checked } });
+  els.hoyoverseGlossaryToggle?.addEventListener("change", () => {
+    if (els.hoyoverseGlossaryToggle.disabled) return;
+    persist({ learn: { hoyoverseGlossary: els.hoyoverseGlossaryToggle.checked } });
   });
   els.fitTextToggle?.addEventListener("change", () =>
     persist({ learn: { fitText: els.fitTextToggle.checked } })

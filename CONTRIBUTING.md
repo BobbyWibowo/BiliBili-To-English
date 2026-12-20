@@ -16,7 +16,7 @@ settings/Settings.js       defaults, validation, storage
 translation/
   TranslationManager.js    batching, caching, fallback chain, text post-processing
   properNouns.js           Wikidata name lookup (opt-in)
-  genshinGlossary.js       bundled CN-to-EN Genshin glossary (opt-in)
+  hoyoverseGlossary.js       bundled CN-to-EN HoYoverse glossary (opt-in)
   engines/                 one file per service + throttle.js (shared pacing)
 dom/DomTranslator.js       page scanning and text replacement
 captions/

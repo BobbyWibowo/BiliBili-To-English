@@ -234,7 +234,7 @@
     updateSettings(nextSettings) {
       const prevLanguage = this.settings && this.settings.targetLanguage;
       const prevGlossary =
-        this.settings?.learn?.genshinGlossary === true && isEnglishTargetSettings(this.settings);
+        this.settings?.learn?.hoyoverseGlossary === true && isEnglishTargetSettings(this.settings);
       const prevExcludeSignature = this.excludeSelectors.join("\n");
       this.settings = nextSettings;
       this.compileExcludeSelectors();
@@ -253,7 +253,7 @@
       const languageChanged = !!(prevLanguage && prevLanguage !== this.settings.targetLanguage);
       const glossaryChanged =
         prevGlossary !==
-        (this.settings?.learn?.genshinGlossary === true && isEnglishTargetSettings(this.settings));
+        (this.settings?.learn?.hoyoverseGlossary === true && isEnglishTargetSettings(this.settings));
       if (languageChanged || glossaryChanged || excludeChanged) {
         this.translationRevision += 1;
         if (excludeChanged) {

@@ -739,19 +739,19 @@
     }
 
     applyGlossaryInlineInfo(text, targetLanguage) {
-      if (!ROOT.GenshinGlossary) return { text, applied: false };
-      if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) {
+      if (!ROOT.HoyoverseGlossary) return { text, applied: false };
+      if (!this.settings || !this.settings.learn || this.settings.learn.hoyoverseGlossary !== true) {
         return { text, applied: false };
       }
-      if (typeof ROOT.GenshinGlossary.inlineProtectedInfo === "function") {
-        return ROOT.GenshinGlossary.inlineProtectedInfo(text, targetLanguage);
+      if (typeof ROOT.HoyoverseGlossary.inlineProtectedInfo === "function") {
+        return ROOT.HoyoverseGlossary.inlineProtectedInfo(text, targetLanguage);
       }
-      if (typeof ROOT.GenshinGlossary.inlineProtected === "function") {
-        const next = ROOT.GenshinGlossary.inlineProtected(text, targetLanguage);
+      if (typeof ROOT.HoyoverseGlossary.inlineProtected === "function") {
+        const next = ROOT.HoyoverseGlossary.inlineProtected(text, targetLanguage);
         return { text: next, applied: next !== text };
       }
-      if (typeof ROOT.GenshinGlossary.inline !== "function") return { text, applied: false };
-      const next = ROOT.GenshinGlossary.inline(text, targetLanguage);
+      if (typeof ROOT.HoyoverseGlossary.inline !== "function") return { text, applied: false };
+      const next = ROOT.HoyoverseGlossary.inline(text, targetLanguage);
       return { text: next, applied: next !== text };
     }
 
@@ -760,35 +760,35 @@
     }
 
     restoreGlossaryText(text) {
-      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.restore !== "function") return text;
-      return ROOT.GenshinGlossary.restore(text);
+      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.restore !== "function") return text;
+      return ROOT.HoyoverseGlossary.restore(text);
     }
 
     stripGlossaryTokens(text) {
-      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.stripProtectedTokens !== "function") {
+      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.stripProtectedTokens !== "function") {
         return String(text || "");
       }
-      return ROOT.GenshinGlossary.stripProtectedTokens(text);
+      return ROOT.HoyoverseGlossary.stripProtectedTokens(text);
     }
 
     hasMissingGlossaryTokens(source, translated) {
-      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.missingTokens !== "function") return false;
-      return ROOT.GenshinGlossary.missingTokens(source, translated);
+      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.missingTokens !== "function") return false;
+      return ROOT.HoyoverseGlossary.missingTokens(source, translated);
     }
 
     getGlossaryExact(text, targetLanguage, options) {
-      if (!ROOT.GenshinGlossary || typeof ROOT.GenshinGlossary.exact !== "function") return null;
-      if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) return null;
+      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.exact !== "function") return null;
+      if (!this.settings || !this.settings.learn || this.settings.learn.hoyoverseGlossary !== true) return null;
       if (
-        typeof ROOT.GenshinGlossary.isEnglishTarget === "function" &&
-        !ROOT.GenshinGlossary.isEnglishTarget(targetLanguage)
+        typeof ROOT.HoyoverseGlossary.isEnglishTarget === "function" &&
+        !ROOT.HoyoverseGlossary.isEnglishTarget(targetLanguage)
       ) {
         return null;
       }
-      const exact = ROOT.GenshinGlossary.exact(text);
+      const exact = ROOT.HoyoverseGlossary.exact(text);
       if (exact) return exact;
-      if (typeof ROOT.GenshinGlossary.exactEnvelope !== "function") return null;
-      const envelope = ROOT.GenshinGlossary.exactEnvelope(text);
+      if (typeof ROOT.HoyoverseGlossary.exactEnvelope !== "function") return null;
+      const envelope = ROOT.HoyoverseGlossary.exactEnvelope(text);
       if (!envelope) return null;
       return (
         this.postprocessTranslationText(envelope, text, {

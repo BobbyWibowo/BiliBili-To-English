@@ -493,7 +493,7 @@
       const langChanged = prev && prev.targetLanguage !== nextSettings.targetLanguage;
       const engineChanged = prev && prev.engine !== nextSettings.engine;
       const glossaryActive = (settings) =>
-        settings?.learn?.genshinGlossary === true &&
+        settings?.learn?.hoyoverseGlossary === true &&
         String(settings?.targetLanguage || "en").trim().toLowerCase().split(/[-_]/)[0] === "en";
       const glossaryChanged = prev && glossaryActive(prev) !== glossaryActive(nextSettings);
       const sameVideo = videoIdentity(this.lastUrl) === videoIdentity(location.href);
@@ -1284,7 +1284,7 @@
     buildVideoCacheKey(context) {
       const engine = this.settings?.engine || "google";
       const lang = this.settings?.targetLanguage || "en";
-      const glossary = this.settings?.learn?.genshinGlossary === true ? "glossary-on" : "glossary-off";
+      const glossary = this.settings?.learn?.hoyoverseGlossary === true ? "glossary-on" : "glossary-off";
       return `${context.key}::${engine}::${lang}::${this.currentTrackKey()}::${glossary}::${this.cacheEpoch}`;
     }
 

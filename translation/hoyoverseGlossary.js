@@ -1,8 +1,15 @@
 (function () {
   const ROOT = (window.BTE = window.BTE || {});
   const INLINE_CONFIDENCE = 0.8;
-  const ENTRIES = {
-    characters: [
+  const GROUP_ORDER = ["characters", "nameParts", "elements", "reactions", "nations", "npcs", "generic"];
+  const GAMES = {
+    genshin: {
+      id: "genshin",
+      title: "Genshin Impact",
+      kb: "genshin-glossary",
+      gameVersion: "7.3",
+      groups: {
+        characters: [
       ["爱诺", "Aino", 0.55],
       ["阿贝多", "Albedo", 0.92],
       ["艾尔海森", "Alhaitham", 0.97],
@@ -305,10 +312,46 @@
       ["希巴拉克", "Xbalanque", 0.97],
       ["修库特尔", "Xiuhcoatl", 0.97],
     ],
-    generic: [
-      ["原神", "Genshin", 0.97],
-    ],
+        generic: [
+          ["原神", "Genshin Impact", 1],
+        ],
+      },
+    },
+    honkaiStarRail: {
+      id: "honkai-star-rail",
+      title: "Honkai: Star Rail",
+      kb: "honkai-star-rail-glossary",
+      gameVersion: null,
+      groups: {
+        generic: [
+          ["崩坏：星穹铁道", "Honkai: Star Rail", 1],
+        ],
+      },
+    },
+    zenlessZoneZero: {
+      id: "zenless-zone-zero",
+      title: "Zenless Zone Zero",
+      kb: "zenless-zone-zero-glossary",
+      gameVersion: null,
+      groups: {
+        generic: [
+          ["绝区零", "Zenless Zone Zero", 1],
+        ],
+      },
+    },
+    petitPlanet: {
+      id: "petit-planet",
+      title: "Petit Planet",
+      kb: "petit-planet-glossary",
+      gameVersion: null,
+      groups: {
+        generic: [
+          ["星布谷地", "Petit Planet", 1],
+        ],
+      },
+    },
   };
+  const GAME_ORDER = ["genshin", "honkaiStarRail", "zenlessZoneZero", "petitPlanet"];
 
   function normalizeNfc(value) {
     const text = String(value || "");
@@ -317,12 +360,15 @@
     return normalized === text ? text : normalized;
   }
 
-  Object.keys(ENTRIES).forEach((group) => {
-    ENTRIES[group] = ENTRIES[group].map(([zh, en, confidence]) => [
-      normalizeNfc(zh),
-      normalizeNfc(en),
-      confidence,
-    ]);
+  GAME_ORDER.forEach((gameId) => {
+    const game = GAMES[gameId];
+    Object.keys(game.groups).forEach((group) => {
+      game.groups[group] = game.groups[group].map(([zh, en, confidence]) => [
+        normalizeNfc(zh),
+        normalizeNfc(en),
+        confidence,
+      ]);
+    });
   });
 
   const TOKEN_ALPHABET = "BCDFGHJKLMNPQRSTVWXYZ";
@@ -354,11 +400,19 @@
     const ALL = [];
     const BY_NAME = new Map();
     const INLINE_BY_NAME = new Map();
-    Object.keys(ENTRIES).forEach((group) => {
-      ENTRIES[group].forEach(([zh, en, confidence]) => {
-        ALL.push([zh, en, confidence, group]);
-        BY_NAME.set(zh, { en, confidence });
-        if (confidence >= INLINE_CONFIDENCE) INLINE_BY_NAME.set(zh, en);
+    GAME_ORDER.forEach((gameId) => {
+      const game = GAMES[gameId];
+      const groupNames = GROUP_ORDER.concat(
+        Object.keys(game.groups).filter((group) => !GROUP_ORDER.includes(group))
+      );
+      groupNames.forEach((group) => {
+        const rows = game.groups[group];
+        if (!rows) return;
+        rows.forEach(([zh, en, confidence]) => {
+          ALL.push([zh, en, confidence, group, gameId]);
+          BY_NAME.set(zh, { en, confidence, gameId, group });
+          if (confidence >= INLINE_CONFIDENCE) INLINE_BY_NAME.set(zh, en);
+        });
       });
     });
     const INLINE = Array.from(INLINE_BY_NAME.keys()).sort(
@@ -601,10 +655,10 @@
     return false;
   }
 
-  ROOT.GenshinGlossary = {
-    gameVersion: "7.3",
+  ROOT.HoyoverseGlossary = {
+    gameOrder: GAME_ORDER,
+    games: GAMES,
     inlineConfidence: INLINE_CONFIDENCE,
-    groups: ENTRIES,
     get entries() {
       return ensureIndex().ALL;
     },

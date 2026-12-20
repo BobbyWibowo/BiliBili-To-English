@@ -91,7 +91,7 @@
       hoverTranslate: false,
       fitText: false,
       properNouns: false,
-      genshinGlossary: false,
+      hoyoverseGlossary: false,
     },
     strictCreatorMode: false,
     darkMode: true,
@@ -226,7 +226,8 @@
     merged.learn.hoverTranslate = merged.learn.hoverTranslate === true;
     merged.learn.fitText = merged.learn.fitText === true;
     merged.learn.properNouns = merged.learn.properNouns === true;
-    merged.learn.genshinGlossary = merged.learn.genshinGlossary === true;
+    merged.learn.hoyoverseGlossary = merged.learn.hoyoverseGlossary === true;
+    delete merged.learn.genshinGlossary;
     merged.darkMode = merged.darkMode !== false;
     return merged;
   }
@@ -471,6 +472,17 @@
       merged.papago.clientId = (localData && localData[LOCAL_PAPAGO_CLIENTID]) || merged.papago.clientId || "";
       merged.papago.clientSecret =
         (localData && localData[LOCAL_PAPAGO_CLIENTSECRET]) || merged.papago.clientSecret || "";
+      merged.learn = merged.learn || {};
+      const storedLearn = storedV2 && storedV2.learn;
+      if (storedLearn && typeof storedLearn === "object") {
+        if (
+          !Object.prototype.hasOwnProperty.call(storedLearn, "hoyoverseGlossary") &&
+          Object.prototype.hasOwnProperty.call(storedLearn, "genshinGlossary")
+        ) {
+          merged.learn.hoyoverseGlossary = storedLearn.genshinGlossary === true;
+        }
+        delete merged.learn.genshinGlossary;
+      }
       return merged;
     }
 
