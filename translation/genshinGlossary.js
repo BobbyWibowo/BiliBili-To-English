@@ -551,9 +551,10 @@
   }
 
   function tokensIn(text) {
-    const found = new Set();
+    const found = new Map();
     String(text || "").replace(PROTECTED_TOKEN_RE, (match) => {
-      found.add(match.toUpperCase());
+      const token = match.toUpperCase();
+      found.set(token, (found.get(token) || 0) + 1);
       return match;
     });
     return found;
@@ -574,8 +575,8 @@
     const expected = tokensIn(source);
     if (!expected.size) return false;
     const actual = tokensIn(output);
-    for (const token of expected) {
-      if (!actual.has(token)) return true;
+    for (const [token, count] of expected) {
+      if ((actual.get(token) || 0) < count) return true;
     }
     return false;
   }

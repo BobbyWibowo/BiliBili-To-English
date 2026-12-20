@@ -1478,6 +1478,7 @@
         const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage, options);
         if (glossaryHit) {
           results[index] = this.buildResult(glossaryHit, "glossary", false);
+          this.rememberKnownTranslated(glossaryHit, targetLanguage);
           if (typeof options?.onPartial === "function") {
             options.onPartial({ source: normalizedRaw, translation: glossaryHit, engine: "glossary" });
           }
@@ -1490,8 +1491,9 @@
           const completed = this.completedGlossaryResult(prepared, normalizedRaw, options);
           if (completed) {
             results[index] = this.buildResult(completed, "glossary", false);
+            this.rememberKnownTranslated(completed, targetLanguage);
             if (typeof options?.onPartial === "function") {
-              options.onPartial({ source: prepared, translation: completed, engine: "glossary" });
+              options.onPartial({ source: normalizedRaw, translation: completed, engine: "glossary" });
             }
             continue;
           }
@@ -1500,7 +1502,7 @@
         if (countOnly) {
           results[index] = this.buildResult(countOnly, "local", false);
           if (typeof options?.onPartial === "function") {
-            options.onPartial({ source: prepared, translation: countOnly, engine: "local" });
+            options.onPartial({ source: normalizedRaw, translation: countOnly, engine: "local" });
           }
           continue;
         }
@@ -1513,7 +1515,7 @@
           this.rememberKnownTranslated(normalizedDict, targetLanguage);
           if (typeof options?.onPartial === "function") {
             options.onPartial({
-              source: prepared,
+              source: normalizedRaw,
               translation: normalizedDict,
               engine: "dict",
             });
@@ -1523,7 +1525,7 @@
         const name = this.officialName(normalizedRaw);
         if (name) {
           results[index] = this.buildResult(name, "names", false);
-          if (typeof options?.onPartial === "function") options.onPartial({ source: prepared, translation: name, engine: "names" });
+          if (typeof options?.onPartial === "function") options.onPartial({ source: normalizedRaw, translation: name, engine: "names" });
           continue;
         }
         if (!primaryEngine) continue;
@@ -1541,7 +1543,7 @@
             if (cached) this.rememberKnownTranslated(cached, targetLanguage);
             if (cached && typeof options?.onPartial === "function") {
               options.onPartial({
-                source: prepared,
+                source: normalizedRaw,
                 translation: cached,
                 engine: engineName,
               });
@@ -1563,7 +1565,7 @@
           continue;
         }
         if (!newItemsByKey.has(key)) {
-          newItemsByKey.set(key, { key, text: prepared, indexes: [] });
+          newItemsByKey.set(key, { key, text: prepared, source: normalizedRaw, indexes: [] });
         }
         newItemsByKey.get(key).indexes.push(index);
       }
@@ -1712,7 +1714,7 @@
           }
           if (normalized && typeof options?.onPartial === "function") {
             options.onPartial({
-              source: item.text,
+              source: item.source || item.text,
               translation: normalized,
               engine: usedEngine || primaryEngine,
             });

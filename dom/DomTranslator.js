@@ -2020,17 +2020,22 @@
       const groups = this.splitAttributeOverflow(this.groupJobsByAreaLanguage(jobs));
       const runGroup = async (group) => {
         if (!this.canRun()) return;
+        const normalizeSource = (text) =>
+          typeof this.translationManager?.normalizeText === "function"
+            ? this.translationManager.normalizeText(text)
+            : String(text || "").trim();
         const jobsBySource = new Map();
         group.jobs.forEach((job) => {
-          if (!jobsBySource.has(job.source)) jobsBySource.set(job.source, []);
-          jobsBySource.get(job.source).push(job);
+          const key = normalizeSource(job.source);
+          if (!jobsBySource.has(key)) jobsBySource.set(key, []);
+          jobsBySource.get(key).push(job);
         });
         const map = await this.translateGroupedJobs(group, {
           targetLanguage: group.language,
           area: group.area,
           titleCase: group.titleCase,
         }, ({ source, translation }) => {
-          if (translation) (jobsBySource.get(source) || []).forEach((job) => apply(job, translation, false));
+          if (translation) (jobsBySource.get(normalizeSource(source)) || []).forEach((job) => apply(job, translation, false));
         });
         if (!this.canRun()) return;
         group.jobs.forEach((job) => apply(job, map.get(job.source) || null, true));
