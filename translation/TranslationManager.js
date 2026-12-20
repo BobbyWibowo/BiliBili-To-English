@@ -936,7 +936,8 @@
 
     pruneSessionCache(force) {
       const now = Date.now();
-      if (!force && now - this._lastSessionSweep < 1000) return;
+      const overLimit = this.sessionBytes > this.SESSION_MAX_BYTES;
+      if (!force && !overLimit && now - this._lastSessionSweep < 1000) return;
       this._lastSessionSweep = now;
       for (const [key, entry] of this.sessionCache) {
         if (now - entry.at > this.SESSION_TTL_MS || (entry.expiresAt && entry.expiresAt <= now)) {
@@ -980,6 +981,9 @@
         this.sessionCache.delete(key);
         return undefined;
       }
+      // Refresh Map order so eviction is least-recently-used rather than FIFO.
+      this.sessionCache.delete(key);
+      this.sessionCache.set(key, sessionEntry);
       return sessionEntry.value;
     }
 
