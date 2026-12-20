@@ -267,6 +267,7 @@
     .slider::before { content: ""; position: absolute; left: 3px; top: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: transform .18s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
     input:checked + .slider { background: var(--accent); border-color: transparent; }
     input:checked + .slider::before { transform: translateX(19px); }
+    input:disabled + .slider { opacity: .45; cursor: not-allowed; }
     .checkbox { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
 
     .info { position: relative; display: inline-flex; }

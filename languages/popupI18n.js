@@ -437,6 +437,13 @@ window.popupI18n = {
     "svcNoConnect": "не может подключиться",
     "svcUsing": "Используется",
     "svcCaptcha": "заблокирован капчей",
+    "svcRateLimited": "достиг лимита запросов",
+    "svcCooldown": "приостановлен",
+    "svcUnavailable": "недоступен",
+    "svcNotConfigured": "не настроен",
+    "autoServiceHint": "Использует самый быстрый работающий сервис, отдавая предпочтение бесплатным.",
+    "svcAuto": "Авто",
+    "svcGoogle": "Google Переводчик",
     "updLatest": "Вы используете последнюю версию ({v})",
     "updUpToDate": "Актуально",
     "checkUpdates": "Проверить наличие обновлений",
@@ -492,7 +499,10 @@ window.popupI18n = {
     "ariaTargetLang": "Язык перевода",
     "ariaService": "Сервис перевода",
     "ariaShowBilingual": "Показать двуязычный режим",
-    "updFailed": "Не удалось проверить обновления"
+    "updFailed": "Не удалось проверить обновления",
+    "updTitle": "Доступно обновление",
+    "updAvailable": "Доступна версия {v}",
+    "updTo": "Обновить до {v}"
   },
   "vi": {
     "translateTo": "Dịch sang",

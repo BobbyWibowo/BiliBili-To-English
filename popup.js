@@ -705,6 +705,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (bilingualDropdowns[id]) bilingualDropdowns[id].setValue(value || "off");
   }
 
+  const isEnglishTarget = (code) => String(code || "").toLowerCase().split(/[-_]/)[0] === "en";
+
   function render(nextSettings) {
     applying = true;
     try {
@@ -776,7 +778,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (els.hoverTranslateToggle) els.hoverTranslateToggle.checked = settings.learn?.hoverTranslate === true;
     if (els.fitTextToggle) els.fitTextToggle.checked = settings.learn?.fitText === true;
     if (els.properNounsToggle) els.properNounsToggle.checked = settings.learn?.properNouns === true;
-    if (els.genshinGlossaryToggle) els.genshinGlossaryToggle.checked = settings.learn?.genshinGlossary === true;
+    if (els.genshinGlossaryToggle) {
+      els.genshinGlossaryToggle.checked = settings.learn?.genshinGlossary === true;
+      els.genshinGlossaryToggle.disabled = !isEnglishTarget(settings.targetLanguage || "en");
+    }
     els.darkModeToggle.checked = settings.darkMode !== false;
     document.body.classList.toggle("light", settings.darkMode === false);
     updateEngineStatusLine();
@@ -1035,9 +1040,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.properNounsToggle?.addEventListener("change", () =>
     persist({ learn: { properNouns: els.properNounsToggle.checked } })
   );
-  els.genshinGlossaryToggle?.addEventListener("change", () =>
-    persist({ learn: { genshinGlossary: els.genshinGlossaryToggle.checked } })
-  );
+  els.genshinGlossaryToggle?.addEventListener("change", () => {
+    if (els.genshinGlossaryToggle.disabled) return;
+    persist({ learn: { genshinGlossary: els.genshinGlossaryToggle.checked } });
+  });
   els.fitTextToggle?.addEventListener("change", () =>
     persist({ learn: { fitText: els.fitTextToggle.checked } })
   );

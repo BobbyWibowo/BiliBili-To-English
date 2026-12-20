@@ -269,8 +269,24 @@
       ]);
       const migrated = this.migrate(syncData, localData);
       this.settings = normalizeSettings(migrated);
+      let syncCurrent = syncData;
+      if (syncData[STORAGE_KEY] && typeof syncData[STORAGE_KEY] === "object") {
+        const storedNormalized = normalizeSettings(this.migrate(syncData, {}));
+        syncCurrent = {
+          ...syncData,
+          [STORAGE_KEY]: this.stripCredentialFields(storedNormalized),
+          enabled: this.settings.enabled,
+          selectedLanguage: this.settings.targetLanguage,
+          language: this.settings.targetLanguage,
+          darkMode: this.settings.darkMode,
+        };
+      }
+      const localCurrent = {};
+      LOCAL_CREDENTIAL_KEYS.forEach((key) => {
+        localCurrent[key] = localData[key] ?? "";
+      });
       // Only written when something changed: sync storage has an hourly write quota.
-      await this.persist(this.settings, { silent: true, current: { sync: syncData, local: localData } });
+      await this.persist(this.settings, { silent: true, current: { sync: syncCurrent, local: localCurrent } });
       if (
         !this.storageListenerAttached &&
         globalThis.chrome &&
@@ -377,20 +393,9 @@
       return merged;
     }
 
-    async persist(settings, options) {
+    stripCredentialFields(settings) {
       const safe = deepClone(settings);
-      const deeplKey = safe.deepl?.apiKey || "";
-      const microsoftKey = safe.microsoft?.apiKey || "";
-      const microsoftRegion = safe.microsoft?.region || "";
-      const baiduAppid = safe.baidu?.appid || "";
-      const baiduSecret = safe.baidu?.secret || "";
-      const youdaoAppKey = safe.youdao?.appKey || "";
-      const youdaoAppSecret = safe.youdao?.appSecret || "";
-      const papagoClientId = safe.papago?.clientId || "";
-      const papagoClientSecret = safe.papago?.clientSecret || "";
-      if (safe.deepl) {
-        delete safe.deepl.apiKey;
-      }
+      if (safe.deepl) delete safe.deepl.apiKey;
       if (safe.microsoft) {
         delete safe.microsoft.apiKey;
         delete safe.microsoft.region;
@@ -407,6 +412,20 @@
         delete safe.papago.clientId;
         delete safe.papago.clientSecret;
       }
+      return safe;
+    }
+
+    async persist(settings, options) {
+      const safe = this.stripCredentialFields(settings);
+      const deeplKey = settings.deepl?.apiKey || "";
+      const microsoftKey = settings.microsoft?.apiKey || "";
+      const microsoftRegion = settings.microsoft?.region || "";
+      const baiduAppid = settings.baidu?.appid || "";
+      const baiduSecret = settings.baidu?.secret || "";
+      const youdaoAppKey = settings.youdao?.appKey || "";
+      const youdaoAppSecret = settings.youdao?.appSecret || "";
+      const papagoClientId = settings.papago?.clientId || "";
+      const papagoClientSecret = settings.papago?.clientSecret || "";
       const syncPayload = {
         [STORAGE_KEY]: safe,
         enabled: safe.enabled,

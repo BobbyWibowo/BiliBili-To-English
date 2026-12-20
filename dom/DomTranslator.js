@@ -1,5 +1,7 @@
 (function () {
   const ROOT = (window.BTE = window.BTE || {});
+  const isEnglishTargetSettings = (settings) =>
+    String(settings?.targetLanguage || "en").trim().toLowerCase().split(/[-_]/)[0] === "en";
 
   const OBSERVER_CONFIG = {
     childList: true,
@@ -229,7 +231,8 @@
 
     updateSettings(nextSettings) {
       const prevLanguage = this.settings && this.settings.targetLanguage;
-      const prevGlossary = this.settings?.learn?.genshinGlossary === true;
+      const prevGlossary =
+        this.settings?.learn?.genshinGlossary === true && isEnglishTargetSettings(this.settings);
       this.settings = nextSettings;
       if (!this.settings.enabled || this.isRouteExcluded()) {
         this.stop({ restore: true });
@@ -243,7 +246,9 @@
       if (!this.settings?.learn?.fitText) this.clearOverflowFit();
       this.beginCreatorLayoutGate();
       const languageChanged = !!(prevLanguage && prevLanguage !== this.settings.targetLanguage);
-      const glossaryChanged = prevGlossary !== (this.settings?.learn?.genshinGlossary === true);
+      const glossaryChanged =
+        prevGlossary !==
+        (this.settings?.learn?.genshinGlossary === true && isEnglishTargetSettings(this.settings));
       if (languageChanged || glossaryChanged) {
         this.translationRevision += 1;
         this.retranslateFromSavedOriginals(glossaryChanged);

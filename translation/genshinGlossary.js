@@ -325,24 +325,10 @@
     ]);
   });
 
-  const ALL = [];
-  const BY_NAME = new Map();
-  const INLINE_BY_NAME = new Map();
-  Object.keys(ENTRIES).forEach((group) => {
-    ENTRIES[group].forEach(([zh, en, confidence]) => {
-      ALL.push([zh, en, confidence, group]);
-      BY_NAME.set(zh, { en, confidence });
-      if (confidence >= INLINE_CONFIDENCE) INLINE_BY_NAME.set(zh, en);
-    });
-  });
-  const INLINE = Array.from(INLINE_BY_NAME.keys()).sort(
-    (a, b) => Array.from(b).length - Array.from(a).length || a.localeCompare(b, "zh")
-  );
   const TOKEN_ALPHABET = "BCDFGHJKLMNPQRSTVWXYZ";
   const TOKEN_LENGTH = 8;
   const PROTECTED_TOKEN_RE = /BTG[BCDFGHJKLMNPQRSTVWXYZ]{8}/gi;
-  const TOKEN_BY_ZH = new Map();
-  const EN_BY_TOKEN = new Map();
+  let INDEX = null;
 
   function hash32(value) {
     let hash = 0x811c9dc5;
@@ -363,41 +349,70 @@
     return out;
   }
 
-  const usedTokens = new Set();
-  INLINE.forEach((zh) => {
-    const en = INLINE_BY_NAME.get(zh);
-    let salt = 0;
-    let token = "";
-    do {
-      token = `BTG${encodeToken(hash32(`${zh}\u0000${en}\u0000${salt}`))}`;
-      salt += 1;
-    } while (usedTokens.has(token));
-    usedTokens.add(token);
-    TOKEN_BY_ZH.set(zh, token);
-    EN_BY_TOKEN.set(token, en);
-  });
-
-  const INLINE_TRIE_ROOT = { children: new Map(), entry: null };
-  INLINE.forEach((zh) => {
-    let node = INLINE_TRIE_ROOT;
-    for (const char of zh) {
-      const codePoint = char.codePointAt(0);
-      let child = node.children.get(codePoint);
-      if (!child) {
-        child = { children: new Map(), entry: null };
-        node.children.set(codePoint, child);
+  function ensureIndex() {
+    if (INDEX) return INDEX;
+    const ALL = [];
+    const BY_NAME = new Map();
+    const INLINE_BY_NAME = new Map();
+    Object.keys(ENTRIES).forEach((group) => {
+      ENTRIES[group].forEach(([zh, en, confidence]) => {
+        ALL.push([zh, en, confidence, group]);
+        BY_NAME.set(zh, { en, confidence });
+        if (confidence >= INLINE_CONFIDENCE) INLINE_BY_NAME.set(zh, en);
+      });
+    });
+    const INLINE = Array.from(INLINE_BY_NAME.keys()).sort(
+      (a, b) => Array.from(b).length - Array.from(a).length || a.localeCompare(b, "zh")
+    );
+    const TOKEN_BY_ZH = new Map();
+    const EN_BY_TOKEN = new Map();
+    const usedTokens = new Set();
+    INLINE.forEach((zh) => {
+      const en = INLINE_BY_NAME.get(zh);
+      let salt = 0;
+      let token = "";
+      do {
+        token = `BTG${encodeToken(hash32(`${zh}\u0000${en}\u0000${salt}`))}`;
+        salt += 1;
+      } while (usedTokens.has(token));
+      usedTokens.add(token);
+      TOKEN_BY_ZH.set(zh, token);
+      EN_BY_TOKEN.set(token, en);
+    });
+    const INLINE_TRIE_ROOT = { children: new Map(), entry: null };
+    INLINE.forEach((zh) => {
+      let node = INLINE_TRIE_ROOT;
+      for (const char of zh) {
+        const codePoint = char.codePointAt(0);
+        let child = node.children.get(codePoint);
+        if (!child) {
+          child = { children: new Map(), entry: null };
+          node.children.set(codePoint, child);
+        }
+        node = child;
       }
-      node = child;
-    }
-    node.entry = { en: INLINE_BY_NAME.get(zh), token: TOKEN_BY_ZH.get(zh) };
-  });
-  const INLINE_START_CODES = new Uint8Array(0x10000);
-  const INLINE_START_ASTRAL = new Set();
-  INLINE.forEach((zh) => {
-    const codePoint = zh.codePointAt(0);
-    if (codePoint < 0x10000) INLINE_START_CODES[codePoint] = 1;
-    else INLINE_START_ASTRAL.add(codePoint);
-  });
+      node.entry = { en: INLINE_BY_NAME.get(zh), token: TOKEN_BY_ZH.get(zh) };
+    });
+    const INLINE_START_CODES = new Uint8Array(0x10000);
+    const INLINE_START_ASTRAL = new Set();
+    INLINE.forEach((zh) => {
+      const codePoint = zh.codePointAt(0);
+      if (codePoint < 0x10000) INLINE_START_CODES[codePoint] = 1;
+      else INLINE_START_ASTRAL.add(codePoint);
+    });
+    INDEX = {
+      ALL,
+      BY_NAME,
+      INLINE_BY_NAME,
+      INLINE,
+      TOKEN_BY_ZH,
+      EN_BY_TOKEN,
+      INLINE_TRIE_ROOT,
+      INLINE_START_CODES,
+      INLINE_START_ASTRAL,
+    };
+    return INDEX;
+  }
 
   function baseLanguage(value) {
     return String(value || "").trim().toLowerCase().split(/[-_]/)[0];
@@ -414,7 +429,7 @@
   function exact(text) {
     const key = normalizeKey(text);
     if (!key) return null;
-    const hit = BY_NAME.get(key);
+    const hit = ensureIndex().BY_NAME.get(key);
     return hit ? hit.en : null;
   }
 
@@ -466,25 +481,27 @@
       }
     }
     if (!wrapped || !working) return null;
-    const hit = BY_NAME.get(working);
+    const hit = ensureIndex().BY_NAME.get(working);
     if (!hit) return null;
     return `${open}${hit.en}${inner}${close}${outer}`;
   }
 
   function confidence(text) {
-    const hit = BY_NAME.get(normalizeKey(text));
+    const hit = ensureIndex().BY_NAME.get(normalizeKey(text));
     return hit ? hit.confidence : 0;
   }
 
   function isInline(text) {
-    const hit = BY_NAME.get(normalizeKey(text));
+    const hit = ensureIndex().BY_NAME.get(normalizeKey(text));
     return !!(hit && hit.confidence >= INLINE_CONFIDENCE);
   }
 
   function replaceInline(text, targetLanguage, render) {
     if (!isEnglishTarget(targetLanguage)) return { text: String(text || ""), applied: false };
     let out = normalizeNfc(String(text || ""));
-    if (!out || !INLINE.length) return { text: out, applied: false };
+    if (!out) return { text: out, applied: false };
+    const { INLINE, INLINE_TRIE_ROOT, INLINE_START_CODES, INLINE_START_ASTRAL } = ensureIndex();
+    if (!INLINE.length) return { text: out, applied: false };
     const parts = [];
     let applied = false;
     let last = 0;
@@ -561,7 +578,10 @@
   }
 
   function restore(text) {
-    return normalizeNfc(String(text || "")).replace(
+    const source = normalizeNfc(String(text || ""));
+    if (!tokensIn(source).size) return source;
+    const { EN_BY_TOKEN } = ensureIndex();
+    return source.replace(
       PROTECTED_TOKEN_RE,
       (match) => EN_BY_TOKEN.get(match.toUpperCase()) || match
     );
@@ -585,7 +605,12 @@
     gameVersion: "7.3",
     inlineConfidence: INLINE_CONFIDENCE,
     groups: ENTRIES,
-    entries: ALL,
+    get entries() {
+      return ensureIndex().ALL;
+    },
+    get indexed() {
+      return INDEX !== null;
+    },
     exact,
     exactEnvelope,
     confidence,

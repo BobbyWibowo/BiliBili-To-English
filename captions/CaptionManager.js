@@ -492,7 +492,10 @@
       }
       const langChanged = prev && prev.targetLanguage !== nextSettings.targetLanguage;
       const engineChanged = prev && prev.engine !== nextSettings.engine;
-      const glossaryChanged = prev && (prev.learn?.genshinGlossary === true) !== (nextSettings.learn?.genshinGlossary === true);
+      const glossaryActive = (settings) =>
+        settings?.learn?.genshinGlossary === true &&
+        String(settings?.targetLanguage || "en").trim().toLowerCase().split(/[-_]/)[0] === "en";
+      const glossaryChanged = prev && glossaryActive(prev) !== glossaryActive(nextSettings);
       const sameVideo = videoIdentity(this.lastUrl) === videoIdentity(location.href);
       if (!sameVideo || langChanged || engineChanged || glossaryChanged) {
         const previous = sameVideo ? this.currentSubtitleData : null;
