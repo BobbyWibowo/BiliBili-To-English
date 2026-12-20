@@ -1476,6 +1476,24 @@
       return unit.lines.length;
     }
 
+    async primeCaptionWindow(payload, lines) {
+      const tm = this.translationManager;
+      if (!tm || typeof tm.primeCache !== "function" || !Array.isArray(lines) || !lines.length) return 0;
+      const texts = this.resolveSentenceUnits(payload, lines)
+        .map((unit) => unit.text)
+        .filter(Boolean);
+      if (!texts.length) return 0;
+      try {
+        return await tm.primeCache(texts, {
+          area: "captions",
+          sourceLanguage: "zh-CN",
+          targetLanguage: this.settings?.targetLanguage || "en",
+        });
+      } catch (_error) {
+        return 0;
+      }
+    }
+
     seedFromCache(payload) {
       const lang = this.settings?.targetLanguage || "en";
       const seen = new Set();
@@ -1655,7 +1673,7 @@
       return watch * play.rate;
     }
 
-    refillCaptionBuffer(cacheKey, payload, options) {
+    async refillCaptionBuffer(cacheKey, payload, options) {
       if (!payload || !Array.isArray(payload.timed) || !payload.timed.length) return;
       if (this.currentVideoCacheKey !== cacheKey || !this.canRun()) return;
       const focusLine = options && options.focusLine ? normalizeLine(options.focusLine) : "";
@@ -1682,6 +1700,14 @@
         lines.push(line);
       }
       if (!lines.length) return;
+      if (payload.primeInFlight) return;
+      payload.primeInFlight = true;
+      try {
+        await this.primeCaptionWindow(payload, lines);
+      } finally {
+        payload.primeInFlight = false;
+      }
+      if (this.currentVideoCacheKey !== cacheKey || !this.canRun()) return;
 
       const uncached = [];
       let hadCacheHit = false;
@@ -1727,7 +1753,7 @@
     }
 
     enqueueWindowPrefetch(cacheKey, payload, focusLine) {
-      this.refillCaptionBuffer(cacheKey, payload, { focusLine });
+      void this.refillCaptionBuffer(cacheKey, payload, { focusLine }).catch(() => {});
     }
 
     ensureBackgroundFullPrefetch() {}
@@ -1983,13 +2009,19 @@
         if (this.cacheEpoch !== taskStartEpoch || videoIdentity(location.href) !== taskStartVideo) {
           return;
         }
+        const { preferred: priorityLines } = this.selectPriorityLines(timed, uniqueLines);
+        await this.primeCaptionWindow(payload, priorityLines);
+        if (!this.running || !this.settings?.enabled || !this.settings?.areas?.captions || !this.isVideoRoute()) {
+          return;
+        }
+        if (this.cacheEpoch !== taskStartEpoch || videoIdentity(location.href) !== taskStartVideo) {
+          return;
+        }
         this.seedFromCache(payload);
         this.videoCache.set(cacheKey, payload);
         this.currentVideoCacheKey = cacheKey;
         this.currentSubtitleData = payload;
         this.applyToActiveSubtitleNodes();
-
-        const { preferred: priorityLines } = this.selectPriorityLines(timed, uniqueLines);
 
         const criticalLines = priorityLines;
 
@@ -2121,7 +2153,7 @@
       }
       const payload = this.currentSubtitleData;
       if (payload && this.currentVideoCacheKey && payload.sourceSet instanceof Set && payload.sourceSet.has(normalized)) {
-        this.refillCaptionBuffer(this.currentVideoCacheKey, payload, { focusLine: normalized });
+        void this.refillCaptionBuffer(this.currentVideoCacheKey, payload, { focusLine: normalized }).catch(() => {});
         return;
       }
       if (payload && this.currentVideoCacheKey) {

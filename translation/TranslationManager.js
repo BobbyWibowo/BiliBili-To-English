@@ -978,9 +978,7 @@
       return sessionEntry.value;
     }
 
-    lookupCache(key) {
-      const sessionHit = this.lookupSessionCache(key);
-      if (sessionHit !== undefined) return sessionHit;
+    lookupMemoryCache(key) {
       if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) return undefined;
       const memoryHit = this.memoryCache.get(key);
       if (memoryHit === undefined) return undefined;
@@ -991,6 +989,12 @@
       memoryHit.updatedAt = Date.now();
       memoryHit.hits = (memoryHit.hits || 0) + 1;
       return this.repairCachedCase(key, memoryHit);
+    }
+
+    lookupCache(key) {
+      const sessionHit = this.lookupSessionCache(key);
+      if (sessionHit !== undefined) return sessionHit;
+      return this.lookupMemoryCache(key);
     }
 
     sendCacheMessage(payload) {
@@ -1032,6 +1036,45 @@
         out.set(key, entry);
       }
       return out;
+    }
+
+    async primeCache(texts, options) {
+      await this.initialize();
+      if (!this.settings?.enabled || !this.settings?.cache?.enabled) return 0;
+      const list = Array.isArray(texts) ? texts : [];
+      if (!list.length) return 0;
+      const targetLanguage = this.resolveTargetLanguage(options && options.targetLanguage);
+      const sourceLanguage = (options && options.sourceLanguage) || "auto";
+      const chain = this.resolveEngineChain(this.settings, options);
+      if (!chain.length) return 0;
+      const keys = [];
+      const seen = new Set();
+      for (const raw of list) {
+        if (typeof raw !== "string") continue;
+        const normalizedRaw = this.normalizeText(raw);
+        if (!normalizedRaw) continue;
+        const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
+        if (!prep.text) continue;
+        for (const engineName of chain) {
+          const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prep.text);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          keys.push(key);
+          if (keys.length >= 600) break;
+        }
+        if (keys.length >= 600) break;
+      }
+      if (!keys.length) return 0;
+      const hits = await this.fetchPersistentEntries(keys);
+      let primed = 0;
+      for (const [key, entry] of hits) {
+        const existing = this.memoryCache.has(key) ? this.memoryCache.get(key) : undefined;
+        if (!existing || (entry.updatedAt || 0) >= (existing.updatedAt || 0)) {
+          this.memoryCache.set(key, entry);
+        }
+        primed += 1;
+      }
+      return primed;
     }
 
     queueCachePut(key, value, ttlMs) {
@@ -1414,7 +1457,8 @@
       for (let chainIndex = 0; chainIndex < chain.length; chainIndex += 1) {
         const engineName = chain[chainIndex];
         const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prepared);
-        const cached = chainIndex === 0 ? this.lookupCache(key) : this.lookupSessionCache(key);
+        let cached = chainIndex === 0 ? this.lookupCache(key) : this.lookupSessionCache(key);
+        if (cached === undefined && chainIndex > 0) cached = this.lookupMemoryCache(key);
         if (cached === NEGATIVE_CACHE_SENTINEL) {
           if (chainIndex === 0) return this.buildResult(null, engineName, true);
           continue;
@@ -1571,6 +1615,7 @@
               }
             } else {
               cached = this.lookupSessionCache(key);
+              if (cached === undefined) cached = this.lookupMemoryCache(key);
               if (cached === undefined) {
                 const backgroundEntry = persistentHits.get(key);
                 if (backgroundEntry) {
