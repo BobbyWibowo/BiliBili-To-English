@@ -28,6 +28,7 @@
 
   const MAX_EXCLUDE_SELECTORS = 50;
   const MAX_EXCLUDE_SELECTOR_LENGTH = 500;
+  const UNSAFE_MERGE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
   const LEGACY_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const LEGACY_CACHE_MAX_ENTRIES = 2000;
   const LEGACY_CACHE_MAX_BYTES = 4 * 1024 * 1024;
@@ -109,6 +110,7 @@
     }
     const output = Array.isArray(base) ? base.slice() : { ...base };
     Object.keys(patch).forEach((key) => {
+      if (UNSAFE_MERGE_KEYS.has(key)) return;
       const incoming = patch[key];
       const current = output[key];
       if (
