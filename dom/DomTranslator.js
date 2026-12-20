@@ -170,6 +170,7 @@
       this.lazyObserved = new WeakSet();
       this.lazyElements = new Set();
       this.pendingNodes = new Set();
+      this.pendingAttrTargets = new Set();
       this.flushScheduled = false;
       this.flushInProgress = false;
       this._activeDispatches = 0;
@@ -210,6 +211,9 @@
       this.titleInjected = "";
       this.translationRevision = 0;
       this.excludeSelectors = [];
+      this.excludeCombinedSelector = "";
+      this.excludeHostSelectors = [];
+      this.excludeMemo = null;
       this.walkTraits = null;
       this.creatorRoute = undefined;
       this.fitWrapped = new Set();
@@ -307,27 +311,64 @@
         if (valid.length >= 50) break;
       }
       this.excludeSelectors = valid;
+      this.excludeCombinedSelector = valid.filter((selector) => !selector.startsWith(":host")).join(",");
+      this.excludeHostSelectors = valid.filter((selector) => selector.startsWith(":host"));
+      this.excludeMemo = null;
     }
 
     isExcludedElement(element) {
       if (!element || element.nodeType !== Node.ELEMENT_NODE || !this.excludeSelectors.length) return false;
-      for (const selector of this.excludeSelectors) {
-        let el = element;
-        while (el) {
+      if (this.excludeMemo) {
+        const cached = this.excludeMemo.get(element);
+        if (cached !== undefined) return cached;
+      }
+      const result = this.computeExcludedElement(element);
+      if (this.excludeMemo) this.excludeMemo.set(element, result);
+      return result;
+    }
+
+    computeExcludedElement(element) {
+      const combined =
+        this.excludeCombinedSelector ||
+        this.excludeSelectors.filter((selector) => !selector.startsWith(":host")).join(",");
+      const hostSelectors = this.excludeHostSelectors.length
+        ? this.excludeHostSelectors
+        : this.excludeSelectors.filter((selector) => selector.startsWith(":host"));
+      let el = element;
+      while (el) {
+        if (combined) {
           let matched = false;
+          let failed = false;
           try {
-            matched = !!(el.closest && el.closest(selector));
+            matched = !!(el.closest && el.closest(combined));
           } catch (_error) {
+            failed = true;
           }
           if (!matched) {
             try {
-              matched = !!(el.matches && el.matches(selector));
+              matched = !!(el.matches && el.matches(combined));
             } catch (_error) {
+              failed = true;
             }
           }
           if (matched) return true;
-          const root = el.getRootNode ? el.getRootNode() : null;
-          if (root && root.host) {
+          if (failed) {
+            for (const selector of this.excludeSelectors) {
+              if (selector.startsWith(":host")) continue;
+              try {
+                if (el.closest && el.closest(selector)) return true;
+              } catch (_error) {
+              }
+              try {
+                if (el.matches && el.matches(selector)) return true;
+              } catch (_error) {
+              }
+            }
+          }
+        }
+        const root = el.getRootNode ? el.getRootNode() : null;
+        if (root && root.host) {
+          for (const selector of hostSelectors) {
             if (selector === ":host") return true;
             if (selector.startsWith(":host(") && selector.endsWith(")")) {
               try {
@@ -335,10 +376,10 @@
               } catch (_error) {
               }
             }
-            el = root.host;
-          } else {
-            el = null;
           }
+          el = root.host;
+        } else {
+          el = null;
         }
       }
       return false;
@@ -888,6 +929,7 @@
       }
       this.hoverPending = new WeakSet();
       this.pendingNodes.clear();
+      this.pendingAttrTargets.clear();
       this.flushScheduled = false;
       this.dispatchPending = false;
       this.textJobs = [];
@@ -1137,7 +1179,13 @@
               this.queueNode(node);
             }
           });
-        } else if (mutation.type === "characterData" || mutation.type === "attributes") {
+        } else if (mutation.type === "attributes") {
+          const target = mutation.target;
+          if (target && target.nodeType === Node.ELEMENT_NODE) {
+            if (target.tagName === "IFRAME") this.observeIFrame(target);
+            else this.queueAttributeTarget(target);
+          }
+        } else if (mutation.type === "characterData") {
           this.queueNode(mutation.target);
         }
       });
@@ -1289,6 +1337,12 @@
       this.scheduleFlush();
     }
 
+    queueAttributeTarget(element) {
+      if (!element || element.nodeType !== Node.ELEMENT_NODE) return;
+      this.pendingAttrTargets.add(element);
+      this.scheduleFlush();
+    }
+
     scheduleFlush(delay = 0) {
       if (this.flushScheduled) return;
       this.flushScheduled = true;
@@ -1324,13 +1378,23 @@
       try {
         const nodes = Array.from(this.pendingNodes);
         this.pendingNodes.clear();
+        const attrTargets = Array.from(this.pendingAttrTargets);
+        this.pendingAttrTargets.clear();
         const limit = Math.min(this.maxNodesPerFlush, nodes.length);
+        const attrLimit = Math.min(this.maxNodesPerFlush, attrTargets.length);
         this.walkTraits = new Map();
+        this.excludeMemo = new WeakMap();
         for (let i = 0; i < limit; i += 1) {
           this.processNode(nodes[i]);
         }
         for (let i = limit; i < nodes.length; i += 1) {
           this.pendingNodes.add(nodes[i]);
+        }
+        for (let i = 0; i < attrLimit; i += 1) {
+          this.processAttributes(attrTargets[i]);
+        }
+        for (let i = attrLimit; i < attrTargets.length; i += 1) {
+          this.pendingAttrTargets.add(attrTargets[i]);
         }
         if (this.spacingParents.size) this.flushSiblingSpacing(false);
         this.cleanupCounter += 1;
@@ -1342,11 +1406,12 @@
         }
       } finally {
         this.walkTraits = null;
+        this.excludeMemo = null;
         this.flushInProgress = false;
         this._adaptFlushSize(Date.now() - t0);
       }
       this.dispatchTranslations();
-      if (this.pendingNodes.size) {
+      if (this.pendingNodes.size || this.pendingAttrTargets.size) {
         this.scheduleFlush();
       }
     }
