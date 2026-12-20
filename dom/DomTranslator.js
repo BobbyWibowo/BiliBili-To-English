@@ -280,6 +280,7 @@
         ) {
           return;
         }
+        state.requestId = (state.requestId || 0) + 1;
         state.inflightSig = "";
         {
           const relative = this.localizeRelativeTime(source);
@@ -304,7 +305,6 @@
           state.lastSource = source; state.lastLanguage = language; state.lastMode = mode;
           return;
         }
-        state.requestId = (state.requestId || 0) + 1;
         state.inflightSig = `${language}::${mode}::${source}`;
         this.textJobs.push({
           node, area, mode, source, language, titleCase,
@@ -319,14 +319,33 @@
         ATTRS.forEach((attr) => {
           const source = bucket.original[attr];
           if (!source || this.shouldSkipText(source, element)) return;
-          if (bucket.lastSource[attr] === source && bucket.lastLanguage[attr] === language && bucket.applied[attr]) return;
-          const quick = this.translationManager.peekCached(source, { targetLanguage: language, area, titleCase });
-          if (quick.translation) {
-            if (element.getAttribute(attr) !== quick.translation) element.setAttribute(attr, quick.translation);
-            bucket.applied[attr] = quick.translation; bucket.lastSource[attr] = source; bucket.lastLanguage[attr] = language;
+          if (
+            !force &&
+            bucket.lastSource[attr] === source &&
+            bucket.lastLanguage[attr] === language &&
+            bucket.applied[attr]
+          ) {
             return;
           }
           bucket.requestIds[attr] = (bucket.requestIds[attr] || 0) + 1;
+          bucket.inflight[attr] = "";
+          const quick = this.translationManager.peekCached(source, { targetLanguage: language, area, titleCase });
+          if (quick.translation) {
+            if (element.getAttribute(attr) !== quick.translation) element.setAttribute(attr, quick.translation);
+            bucket.applied[attr] = quick.translation;
+            bucket.lastSource[attr] = source;
+            bucket.lastLanguage[attr] = language;
+            return;
+          }
+          if (quick.fromCache && !quick.translation) {
+            if (bucket.applied[attr] && element.getAttribute(attr) !== source) {
+              element.setAttribute(attr, source);
+            }
+            bucket.applied[attr] = "";
+            bucket.lastSource[attr] = source;
+            bucket.lastLanguage[attr] = language;
+            return;
+          }
           bucket.inflight[attr] = `${language}::${source}`;
           this.attrJobs.push({
             element, attr, area, source, language, titleCase,
@@ -1945,6 +1964,11 @@
       if (!job.element.isConnected) return;
       if (!translated) {
         if (final) {
+          const currentValue = job.element.getAttribute(job.attr);
+          if (bucket.applied[job.attr] && currentValue === bucket.applied[job.attr] && currentValue !== job.source) {
+            job.element.setAttribute(job.attr, job.source);
+          }
+          bucket.applied[job.attr] = "";
           bucket.lastSource[job.attr] = job.source;
           bucket.lastLanguage[job.attr] = job.language;
         }
