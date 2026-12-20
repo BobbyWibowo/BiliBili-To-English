@@ -1446,9 +1446,6 @@
         if (this.cleanupCounter % 20 === 0) {
           this.pruneStateMaps();
         }
-        if (this.textJobs.length || this.attrJobs.length) {
-          await this.primeQueuedJobs();
-        }
       } finally {
         this.walkTraits = null;
         this.excludeMemo = null;
@@ -1459,48 +1456,6 @@
       if (this.pendingNodes.size || this.pendingAttrTargets.size) {
         this.scheduleFlush();
       }
-    }
-
-    async primeQueuedJobs() {
-      const tm = this.translationManager;
-      if (!this.canRun() || !tm || typeof tm.primeCache !== "function") return;
-      const jobs = this.textJobs.concat(this.attrJobs);
-      const visible = jobs.filter((job) => (job.priority || 0) >= 2).slice(0, 120);
-      if (!visible.length) return;
-      const byLanguage = new Map();
-      visible.forEach((job) => {
-        if (!byLanguage.has(job.language)) byLanguage.set(job.language, new Set());
-        byLanguage.get(job.language).add(job.source);
-      });
-      for (const [language, sources] of byLanguage) {
-        try {
-          await tm.primeCache(Array.from(sources), { targetLanguage: language });
-        } catch (_error) {
-        }
-      }
-      if (!this.canRun()) return;
-      const handled = new Set();
-      visible.forEach((job) => {
-        const stillQueued = this.textJobs.includes(job) || this.attrJobs.includes(job);
-        if (!stillQueued) return;
-        const quick = tm.peekCached(job.source, {
-          targetLanguage: job.language,
-          area: job.area,
-          titleCase: job.titleCase,
-        });
-        if (quick.translation) {
-          if (job.node) this.applyTextResult(job, quick.translation, true);
-          else this.applyAttrResult(job, quick.translation, true);
-          handled.add(job);
-        } else if (quick.fromCache && !quick.translation) {
-          if (job.node) this.applyTextResult(job, null, true);
-          else this.applyAttrResult(job, null, true);
-          handled.add(job);
-        }
-      });
-      if (!handled.size) return;
-      this.textJobs = this.textJobs.filter((job) => !handled.has(job));
-      this.attrJobs = this.attrJobs.filter((job) => !handled.has(job));
     }
 
     dispatchTranslations() {

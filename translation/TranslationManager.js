@@ -1050,45 +1050,6 @@
       return out;
     }
 
-    async primeCache(texts, options) {
-      await this.initialize();
-      if (!this.settings?.enabled || !this.settings?.cache?.enabled) return 0;
-      const list = Array.isArray(texts) ? texts : [];
-      if (!list.length) return 0;
-      const targetLanguage = this.resolveTargetLanguage(options && options.targetLanguage);
-      const sourceLanguage = (options && options.sourceLanguage) || "auto";
-      const chain = this.resolveEngineChain(this.settings, options);
-      if (!chain.length) return 0;
-      const keys = [];
-      const seen = new Set();
-      for (const raw of list) {
-        if (typeof raw !== "string") continue;
-        const normalizedRaw = this.normalizeText(raw);
-        if (!normalizedRaw) continue;
-        const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
-        if (!prep.text) continue;
-        for (const engineName of chain) {
-          const key = this.buildKey(engineName, sourceLanguage, targetLanguage, prep.text);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          keys.push(key);
-          if (keys.length >= 600) break;
-        }
-        if (keys.length >= 600) break;
-      }
-      if (!keys.length) return 0;
-      const hits = await this.fetchPersistentEntries(keys);
-      let primed = 0;
-      for (const [key, entry] of hits) {
-        const existing = this.memoryCache.has(key) ? this.memoryCache.get(key) : undefined;
-        if (!existing || (entry.updatedAt || 0) >= (existing.updatedAt || 0)) {
-          this.memoryCache.set(key, entry);
-        }
-        primed += 1;
-      }
-      return primed;
-    }
-
     queueCachePut(key, value, ttlMs) {
       this.pendingCachePuts.set(key, { key, value, ttlMs });
       if (this.cachePutScheduled) return;

@@ -1510,24 +1510,6 @@
       return unit.lines.length;
     }
 
-    async primeCaptionWindow(payload, lines) {
-      const tm = this.translationManager;
-      if (!tm || typeof tm.primeCache !== "function" || !Array.isArray(lines) || !lines.length) return 0;
-      const texts = this.resolveSentenceUnits(payload, lines)
-        .map((unit) => unit.text)
-        .filter(Boolean);
-      if (!texts.length) return 0;
-      try {
-        return await tm.primeCache(texts, {
-          area: "captions",
-          sourceLanguage: "zh-CN",
-          targetLanguage: this.settings?.targetLanguage || "en",
-        });
-      } catch (_error) {
-        return 0;
-      }
-    }
-
     seedFromCache(payload) {
       const lang = this.settings?.targetLanguage || "en";
       const seen = new Set();
@@ -1734,14 +1716,6 @@
         lines.push(line);
       }
       if (!lines.length) return;
-      if (payload.primeInFlight) return;
-      payload.primeInFlight = true;
-      try {
-        await this.primeCaptionWindow(payload, lines);
-      } finally {
-        payload.primeInFlight = false;
-      }
-      if (this.currentVideoCacheKey !== cacheKey || !this.canRun()) return;
 
       const uncached = [];
       let hadCacheHit = false;
@@ -2085,8 +2059,6 @@
         };
         if (isStale()) return;
         const { preferred: priorityLines } = this.selectPriorityLines(timed, uniqueLines);
-        await this.primeCaptionWindow(payload, priorityLines);
-        if (isStale()) return;
         this.seedFromCache(payload);
         this.videoCache.set(cacheKey, payload);
         this.currentVideoCacheKey = cacheKey;
