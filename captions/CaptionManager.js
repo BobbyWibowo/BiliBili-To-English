@@ -258,6 +258,7 @@
       this.lastUrl = "";
       this.currentVideoCacheKey = "";
       this.currentSubtitleData = null;
+      this.cacheEpoch = 0;
       this.videoCache = new Map();
       this.prefetchInFlight = new Map();
       this.fallbackPending = new Map();
@@ -610,6 +611,7 @@
     }
 
     clearVideoCaches() {
+      this.cacheEpoch += 1;
       this.prefetchInFlight.clear();
       this.probeMiss = { video: "", at: 0, delay: 0 };
       this.fallbackPending.clear();
@@ -726,6 +728,10 @@
     }
 
     unbindVideoSignals() {
+      if (this.videoWatchTimer) {
+        clearInterval(this.videoWatchTimer);
+        this.videoWatchTimer = null;
+      }
       if (this.videoElement) {
         VIDEO_EVENTS.forEach((eventName) => {
           this.videoElement.removeEventListener(eventName, this.handleVideoSignal);
@@ -1275,7 +1281,8 @@
     buildVideoCacheKey(context) {
       const engine = this.settings?.engine || "google";
       const lang = this.settings?.targetLanguage || "en";
-      return `${context.key}::${engine}::${lang}::${this.currentTrackKey()}`;
+      const glossary = this.settings?.learn?.genshinGlossary === true ? "glossary-on" : "glossary-off";
+      return `${context.key}::${engine}::${lang}::${this.currentTrackKey()}::${glossary}::${this.cacheEpoch}`;
     }
 
     urgentPriority() {
@@ -1472,13 +1479,21 @@
       (payload.groups || []).forEach((group) => {
         if (!group || seen.has(group.text)) return;
         seen.add(group.text);
-        const hit = this.translationManager.peekCached(group.text, { area: "captions", targetLanguage: lang });
+        const hit = this.translationManager.peekCached(group.text, {
+          area: "captions",
+          sourceLanguage: "zh-CN",
+          targetLanguage: lang,
+        });
         if (hit && hit.translation) this.distributeUnitTranslation(payload, { text: group.text, lines: group.lines }, hit.translation);
       });
       payload.timed.forEach((entry) => {
         const line = entry.original;
         if (!line || payload.map.has(line)) return;
-        const hit = this.translationManager.peekCached(line, { area: "captions", targetLanguage: lang });
+        const hit = this.translationManager.peekCached(line, {
+          area: "captions",
+          sourceLanguage: "zh-CN",
+          targetLanguage: lang,
+        });
         if (hit && hit.translation) payload.map.set(line, hit.translation);
       });
     }
@@ -1670,6 +1685,7 @@
       this.resolveSentenceUnits(payload, lines).forEach((unit) => {
         const hit = this.translationManager.peekCached(unit.text, {
           area: "captions",
+          sourceLanguage: "zh-CN",
           targetLanguage: this.settings?.targetLanguage || "en",
         });
         if (hit.translation) {
@@ -1917,6 +1933,7 @@
       }
 
       const taskStartVideo = videoIdentity(location.href);
+      const taskStartEpoch = this.cacheEpoch;
       const task = (async () => {
         let primaryBody = storedBody;
         if (!primaryBody) {
@@ -1960,7 +1977,7 @@
         if (!this.running || !this.settings?.enabled || !this.settings?.areas?.captions || !this.isVideoRoute()) {
           return;
         }
-        if (videoIdentity(location.href) !== taskStartVideo) {
+        if (this.cacheEpoch !== taskStartEpoch || videoIdentity(location.href) !== taskStartVideo) {
           return;
         }
         this.seedFromCache(payload);
@@ -2000,7 +2017,7 @@
       try {
         await task;
       } finally {
-        this.prefetchInFlight.delete(cacheKey);
+        if (this.prefetchInFlight.get(cacheKey) === task) this.prefetchInFlight.delete(cacheKey);
       }
     }
 
@@ -2108,8 +2125,6 @@
         this.enqueueWindowPrefetch(this.currentVideoCacheKey, payload, normalized);
         if (this.resolveTranslationForLine(normalized)) return;
       }
-      const key = `${this.settings?.targetLanguage || "en"}::${normalized}`;
-      if (this.fallbackPending.has(key)) return;
       const fullLines = normalized.includes("\n")
         ? normalized
             .split("\n")
@@ -2120,7 +2135,19 @@
         new Set(fullLines.filter((part) => this.containsCjkText(part)))
       );
       if (!lines.length) return;
-      const task = this.translationManager
+      const key = `${this.settings?.targetLanguage || "en"}::${normalized}`;
+      if (this.fallbackPending.has(key)) return;
+      const epoch = this.cacheEpoch;
+      const videoAtStart = videoIdentity(location.href);
+      const payloadAtStart = this.currentSubtitleData;
+      const cacheKeyAtStart = this.currentVideoCacheKey;
+      const isCurrent = () =>
+        this.cacheEpoch === epoch &&
+        videoIdentity(location.href) === videoAtStart &&
+        (payloadAtStart ? this.currentSubtitleData === payloadAtStart : this.currentSubtitleData === null);
+      const token = {};
+      this.fallbackPending.set(key, token);
+      this.translationManager
         .translateMany(lines, {
           area: "captions",
           targetLanguage: this.settings?.targetLanguage || "en",
@@ -2128,54 +2155,53 @@
           skipKnownTranslated: false,
           priority: this.urgentPriority(),
           onPartial: ({ source, translation }) => {
-            if (!translation || !this.currentSubtitleData) return;
+            if (!translation || !isCurrent()) return;
+            const payload = this.currentSubtitleData;
+            if (!payload) return;
             const normalizedSource = normalizeLine(source);
             if (!normalizedSource) return;
-            this.currentSubtitleData.map.set(normalizedSource, translation);
-            this.schedulePartialRefresh(this.currentVideoCacheKey, this.currentSubtitleData);
+            payload.map.set(normalizedSource, translation);
+            this.schedulePartialRefresh(cacheKeyAtStart || this.currentVideoCacheKey, payload);
           },
         })
         .then((result) => {
-          if (!this.currentSubtitleData) {
-            this.currentSubtitleData = {
+          if (!isCurrent()) return;
+          let payload = this.currentSubtitleData;
+          if (!payload) {
+            payload = {
               context: null,
               map: new Map(),
               timed: [],
               createdAt: Date.now(),
             };
+            this.currentSubtitleData = payload;
           }
           const translatedLines = fullLines.map((source) => {
             if (!this.containsCjkText(source)) {
               return source;
             }
-            return this.currentSubtitleData.map.get(source) || null;
+            return payload.map.get(source) || null;
           });
           lines.forEach((source, index) => {
-            const translated = this.currentSubtitleData.map.get(source) || result[index]?.translation || null;
+            const translated = payload.map.get(source) || result[index]?.translation || null;
             if (translated) {
-              this.currentSubtitleData.map.set(source, translated);
+              payload.map.set(source, translated);
             }
           });
           const merged = fullLines.map((source, index) => {
-            return (
-              translatedLines[index] ||
-              this.currentSubtitleData.map.get(source) ||
-              null
-            );
+            return translatedLines[index] || payload.map.get(source) || null;
           });
           if (merged.every(Boolean)) {
-            const combined = merged.join("\n");
-            this.currentSubtitleData.map.set(normalized, combined);
+            payload.map.set(normalized, merged.join("\n"));
           }
-          this.schedulePartialRefresh(this.currentVideoCacheKey, this.currentSubtitleData);
+          this.schedulePartialRefresh(cacheKeyAtStart || this.currentVideoCacheKey, payload);
         })
         .catch((error) => {
           console.warn("BTE caption fallback translation failed:", error);
         })
         .finally(() => {
-          this.fallbackPending.delete(key);
+          if (this.fallbackPending.get(key) === token) this.fallbackPending.delete(key);
         });
-      this.fallbackPending.set(key, task);
     }
 
     setCaptionWaitingVisibility(element, state, hidden) {
@@ -2296,15 +2322,18 @@
       let translated = this.resolveTranslationForLine(state.original);
       if (!translated) this.noteCaptionMiss(state.original);
       if (!translated) {
-        const quick = this.translationManager.peekCached(state.original, {
+        let quick = this.translationManager.peekCached(state.original, {
           area: "captions",
           sourceLanguage: "zh-CN",
           targetLanguage: this.settings?.targetLanguage || "en",
-        }) || this.translationManager.peekCached(state.original, {
-          area: "captions",
-          targetLanguage: this.settings?.targetLanguage || "en",
         });
-        if (quick.translation) {
+        if (!quick || !quick.translation) {
+          quick = this.translationManager.peekCached(state.original, {
+            area: "captions",
+            targetLanguage: this.settings?.targetLanguage || "en",
+          });
+        }
+        if (quick && quick.translation) {
           if (!this.currentSubtitleData) {
             this.currentSubtitleData = {
               context: null,
