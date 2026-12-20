@@ -480,11 +480,11 @@
     preprocessInputTextInfo(text, targetLanguage) {
       const target = this.resolveTargetLanguage(targetLanguage);
       const counted = this.expandChineseCounts(text, target);
-      const withGlossary = this.applyGlossaryInline(counted, target);
-      const glossaryApplied = withGlossary !== counted;
+      const glossaryResult = this.applyGlossaryInlineInfo(counted, target);
+      const withGlossary = glossaryResult.text;
       const withSlang = ROOT.Slang ? ROOT.Slang.inline(withGlossary, target) : withGlossary;
       const spaced = this.applyBoundarySpacing(withSlang);
-      return { text: this.normalizeText(spaced), glossaryApplied };
+      return { text: this.normalizeText(spaced), glossaryApplied: glossaryResult.applied };
     }
 
     preprocessInputText(text, targetLanguage) {
@@ -757,14 +757,25 @@
       return this.postprocessTranslationText(dictHit, prepared, options) || dictHit;
     }
 
-    applyGlossaryInline(text, targetLanguage) {
-      if (!ROOT.GenshinGlossary) return text;
-      if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) return text;
-      if (typeof ROOT.GenshinGlossary.inlineProtected === "function") {
-        return ROOT.GenshinGlossary.inlineProtected(text, targetLanguage);
+    applyGlossaryInlineInfo(text, targetLanguage) {
+      if (!ROOT.GenshinGlossary) return { text, applied: false };
+      if (!this.settings || !this.settings.learn || this.settings.learn.genshinGlossary !== true) {
+        return { text, applied: false };
       }
-      if (typeof ROOT.GenshinGlossary.inline !== "function") return text;
-      return ROOT.GenshinGlossary.inline(text, targetLanguage);
+      if (typeof ROOT.GenshinGlossary.inlineProtectedInfo === "function") {
+        return ROOT.GenshinGlossary.inlineProtectedInfo(text, targetLanguage);
+      }
+      if (typeof ROOT.GenshinGlossary.inlineProtected === "function") {
+        const next = ROOT.GenshinGlossary.inlineProtected(text, targetLanguage);
+        return { text: next, applied: next !== text };
+      }
+      if (typeof ROOT.GenshinGlossary.inline !== "function") return { text, applied: false };
+      const next = ROOT.GenshinGlossary.inline(text, targetLanguage);
+      return { text: next, applied: next !== text };
+    }
+
+    applyGlossaryInline(text, targetLanguage) {
+      return this.applyGlossaryInlineInfo(text, targetLanguage).text;
     }
 
     restoreGlossaryText(text) {

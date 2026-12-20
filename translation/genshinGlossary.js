@@ -482,10 +482,11 @@
   }
 
   function replaceInline(text, targetLanguage, render) {
-    if (!isEnglishTarget(targetLanguage)) return String(text || "");
+    if (!isEnglishTarget(targetLanguage)) return { text: String(text || ""), applied: false };
     let out = normalizeNfc(String(text || ""));
-    if (!out || !INLINE.length) return out;
+    if (!out || !INLINE.length) return { text: out, applied: false };
     const parts = [];
+    let applied = false;
     let last = 0;
     let index = 0;
     while (index < out.length) {
@@ -516,6 +517,7 @@
         parts.push(out.slice(last, index), " ", render(matched), " ");
         last = end;
         index = end;
+        applied = true;
       } else {
         index += step;
       }
@@ -524,20 +526,27 @@
       if (last < out.length) parts.push(out.slice(last));
       out = parts.join("");
     }
-    return normalizeNfc(
-      out
-        .replace(/[ \t]{2,}/g, " ")
-        .replace(/[ \t]+\n/g, "\n")
-        .replace(/\n[ \t]+/g, "\n")
-        .replace(/^[ \t]+|[ \t]+$/g, "")
-    );
+    return {
+      applied,
+      text: normalizeNfc(
+        out
+          .replace(/[ \t]{2,}/g, " ")
+          .replace(/[ \t]+\n/g, "\n")
+          .replace(/\n[ \t]+/g, "\n")
+          .replace(/^[ \t]+|[ \t]+$/g, "")
+      ),
+    };
   }
 
   function inline(text, targetLanguage) {
-    return replaceInline(text, targetLanguage, (entry) => entry.en);
+    return replaceInline(text, targetLanguage, (entry) => entry.en).text;
   }
 
   function inlineProtected(text, targetLanguage) {
+    return replaceInline(text, targetLanguage, (entry) => entry.token).text;
+  }
+
+  function inlineProtectedInfo(text, targetLanguage) {
     return replaceInline(text, targetLanguage, (entry) => entry.token);
   }
 
@@ -582,6 +591,7 @@
     isInline,
     inline,
     inlineProtected,
+    inlineProtectedInfo,
     restore,
     stripProtectedTokens,
     missingTokens,
