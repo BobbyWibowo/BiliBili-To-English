@@ -1840,29 +1840,61 @@
 
     // If an on-screen line is slow, also ask the next engine; the first answer wins.
     withHedge(cacheKey, payload, lines, priority) {
-      const main = this.translateCaptionUnits(cacheKey, payload, lines, priority);
+      let settled = false;
+      let timer = null;
+      const clearTimer = () => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        clearTimer();
+      };
+      const main = this.translateCaptionUnits(cacheKey, payload, lines, priority, null, () => settled);
       const hedgeEngine = (priority || 0) >= this.urgentPriority() ? this.hedgeEngineName() : null;
       if (!hedgeEngine) return main;
-      let timer = null;
+      const mainSettled = main.then(
+        (value) => {
+          settle();
+          return value;
+        },
+        (error) => {
+          settle();
+          throw error;
+        }
+      );
       const hedge = new Promise((resolve) => {
         timer = setTimeout(resolve, this.hedgeDelayMs());
       }).then(() => {
+        if (settled) return undefined;
         const missing = lines.filter((line) => !payload.map.has(line));
-        if (!missing.length || this.currentVideoCacheKey !== cacheKey) return;
+        if (!missing.length || this.currentVideoCacheKey !== cacheKey) return undefined;
         this.hedgesSent = (this.hedgesSent || 0) + 1;
-        return this.translateCaptionUnits(cacheKey, payload, missing, priority, hedgeEngine);
+        return this.translateCaptionUnits(cacheKey, payload, missing, priority, hedgeEngine, () => settled);
       });
-      main.then(() => clearTimeout(timer), () => {});
       hedge.catch(() => {});
       return Promise.race([
-        main,
-        hedge.then(() => (lines.every((line) => payload.map.has(line)) ? undefined : main), () => main),
+        mainSettled,
+        hedge.then(
+          () => {
+            if (lines.every((line) => payload.map.has(line))) {
+              settle();
+              return undefined;
+            }
+            return mainSettled;
+          },
+          () => mainSettled
+        ),
       ]);
     }
 
-    async translateCaptionUnits(cacheKey, payload, lines, priority, engine) {
+    async translateCaptionUnits(cacheKey, payload, lines, priority, engine, isCancelled) {
       const engineOptions = engine ? { engine, engineOnly: true } : {};
       const requestPriority = priority || ((ROOT.SchedulePriority && ROOT.SchedulePriority.CAPTION) || 100);
+      const cancelled = () => !!(isCancelled && isCancelled());
       if (!lines.length) return;
       const units = this.resolveSentenceUnits(payload, lines).filter(
         (unit) => !unit.lines.every((line) => payload?.map && payload.map.has(line))
@@ -1880,7 +1912,7 @@
         });
       }
       let translatedCount = 0;
-      if (this.currentVideoCacheKey !== cacheKey) return;
+      if (this.currentVideoCacheKey !== cacheKey || cancelled()) return;
       const translated = await this.translationManager.translateMany(deduped, {
         area: "captions",
         targetLanguage: this.settings.targetLanguage,
@@ -1889,7 +1921,7 @@
         priority: requestPriority,
         ...engineOptions,
         onPartial: ({ source, translation }) => {
-          if (!translation || this.currentVideoCacheKey !== cacheKey) return;
+          if (!translation || this.currentVideoCacheKey !== cacheKey || cancelled()) return;
           const normalizedSource = normalizeLine(source);
           if (!normalizedSource) return;
           const originalKey = preprocessedToOriginal.get(normalizedSource) || normalizedSource;
@@ -1904,6 +1936,7 @@
           this.schedulePartialRefresh(cacheKey, payload);
         },
       });
+      if (cancelled()) return;
       const unresolved = [];
       units.forEach((unit, index) => {
         const translation = translated[index]?.translation || null;
@@ -1915,7 +1948,7 @@
       });
       this.schedulePartialRefresh(cacheKey, payload);
 
-      if (unresolved.length && this.currentVideoCacheKey === cacheKey) {
+      if (unresolved.length && this.currentVideoCacheKey === cacheKey && !cancelled()) {
         const singles = [];
         unresolved.forEach((unit) => {
           unit.lines.forEach((line) => {
@@ -1931,6 +1964,7 @@
             priority: requestPriority,
             ...engineOptions,
           });
+          if (cancelled()) return;
           singles.forEach((line, index) => {
             const translation = retry[index]?.translation || null;
             if (!translation) return;
@@ -1940,7 +1974,7 @@
           this.schedulePartialRefresh(cacheKey, payload);
         }
       }
-      if (translatedCount === 0) {
+      if (translatedCount === 0 && !cancelled()) {
         this.warnOnce(
           `translate-empty-${cacheKey}`,
           "Prefetched subtitle lines were sent for translation but no translated output was returned."
@@ -1951,6 +1985,15 @@
     async prefetchCurrentVideo(forceRefresh) {
       if (!this.settings?.enabled || !this.settings?.areas?.captions) return;
       if (!this.isVideoRoute()) return;
+      const taskStartVideo = videoIdentity(location.href);
+      const taskStartEpoch = this.cacheEpoch;
+      const isStale = () =>
+        this.cacheEpoch !== taskStartEpoch ||
+        videoIdentity(location.href) !== taskStartVideo ||
+        !this.running ||
+        !this.settings?.enabled ||
+        !this.settings?.areas?.captions ||
+        !this.isVideoRoute();
       this.lastPrefetchAttempt = Date.now();
       let context = this.extractVideoContext();
       if (!context.cid && !context.bvid && !context.aid) {
@@ -1959,8 +2002,10 @@
         return;
       }
       const storedBody = await this.loadStoredSubtitleBody(context);
+      if (isStale()) return;
       if (!storedBody && !(context.bvid && this.getBridgeTracks().length)) {
         context = await this.ensureContextCid(context);
+        if (isStale()) return;
       }
       const cacheKey = this.buildVideoCacheKey(context);
       this.lastPrefetchAttempt = Date.now();
@@ -1988,6 +2033,7 @@
       }
       if (this.prefetchInFlight.has(cacheKey)) {
         await this.prefetchInFlight.get(cacheKey);
+        if (isStale()) return;
         if (this.currentSubtitleData && this.currentVideoCacheKey === cacheKey) {
           this.ensureBackgroundFullPrefetch(cacheKey, this.currentSubtitleData);
           this.enqueueWindowPrefetch(cacheKey, this.currentSubtitleData);
@@ -1995,18 +2041,18 @@
         return;
       }
 
-      const taskStartVideo = videoIdentity(location.href);
-      const taskStartEpoch = this.cacheEpoch;
       const task = (async () => {
         let primaryBody = storedBody;
         if (!primaryBody) {
           const tracks = await this.fetchSubtitleTracks(context);
+          if (isStale()) return;
           if (!tracks.length) {
             this.warnOnce("no-tracks", "BTE: Subtitle tracks were not found for the current video.");
             return;
           }
 
           const primary = await this.fetchPrimaryBody(tracks);
+          if (isStale()) return;
           if (!primary || !primary.body.length) {
             this.warnOnce("no-track-body", "BTE: Subtitle tracks were found but subtitle body download failed.");
             return;
@@ -2037,20 +2083,10 @@
           prefetchPhase: "initial",
           createdAt: Date.now(),
         };
-        if (!this.running || !this.settings?.enabled || !this.settings?.areas?.captions || !this.isVideoRoute()) {
-          return;
-        }
-        if (this.cacheEpoch !== taskStartEpoch || videoIdentity(location.href) !== taskStartVideo) {
-          return;
-        }
+        if (isStale()) return;
         const { preferred: priorityLines } = this.selectPriorityLines(timed, uniqueLines);
         await this.primeCaptionWindow(payload, priorityLines);
-        if (!this.running || !this.settings?.enabled || !this.settings?.areas?.captions || !this.isVideoRoute()) {
-          return;
-        }
-        if (this.cacheEpoch !== taskStartEpoch || videoIdentity(location.href) !== taskStartVideo) {
-          return;
-        }
+        if (isStale()) return;
         this.seedFromCache(payload);
         this.videoCache.set(cacheKey, payload);
         this.currentVideoCacheKey = cacheKey;
@@ -2061,6 +2097,7 @@
 
         const criticalTask = this.translateCaptionLineSet(cacheKey, payload, criticalLines, this.urgentPriority());
         await criticalTask;
+        if (isStale()) return;
         if (this.currentVideoCacheKey === cacheKey) {
           payload.prefetchPhase = "background";
           this.videoCache.set(cacheKey, payload);
