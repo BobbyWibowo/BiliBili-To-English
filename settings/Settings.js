@@ -292,6 +292,10 @@
       this.initialized = false;
       this.storageListenerAttached = false;
       this.lastPersistError = null;
+      this.storedSync = null;
+      this.storedLocal = null;
+      this.refreshSeq = 0;
+      this.persistChain = Promise.resolve();
     }
 
     async initialize() {
@@ -385,10 +389,14 @@
     }
 
     async refresh() {
+      const seq = ++this.refreshSeq;
       const [syncData, localData] = await Promise.all([
         storageGet("sync", [STORAGE_KEY, "enabled", "selectedLanguage", "language", "darkMode"]),
         storageGet("local", LOCAL_STORAGE_KEYS),
       ]);
+      if (seq !== this.refreshSeq) return this.getSettings();
+      this.storedSync = { ...syncData };
+      this.storedLocal = { ...localData };
       this.settings = normalizeSettings(this.migrate(syncData, localData));
       this.initialized = true;
       return this.getSettings();
@@ -592,16 +600,35 @@
           ? settings.excludeSelectors
           : [],
       };
-      const current = options && options.current;
+      const current = options && options.current
+        ? options.current
+        : { sync: this.storedSync, local: this.storedLocal };
       const unchanged = (stored, payload) =>
         !!stored && Object.keys(payload).every((key) => sameStored(stored[key], payload[key]));
       const writes = [];
-      if (!current || !unchanged(current.sync, syncPayload)) writes.push(storageSet("sync", syncPayload));
-      if (!current || !unchanged(current.local, localPayload)) writes.push(storageSet("local", localPayload));
-      const results = await Promise.all(writes);
-      const failed = results.find((result) => result && result.ok === false);
-      this.lastPersistError = failed ? failed.error || "Storage write failed" : null;
-      if (failed) console.warn("BTE settings: persistence failed:", failed.error);
+      if (!current || !current.sync || !unchanged(current.sync, syncPayload)) {
+        writes.push({ area: "sync", promise: storageSet("sync", syncPayload) });
+      }
+      if (!current || !current.local || !unchanged(current.local, localPayload)) {
+        writes.push({ area: "local", promise: storageSet("local", localPayload) });
+      }
+      const results = await Promise.all(writes.map((write) => write.promise));
+      const failedAreas = new Set();
+      let firstError = null;
+      results.forEach((result, index) => {
+        if (result && result.ok === false) {
+          failedAreas.add(writes[index].area);
+          if (!firstError) firstError = result.error || "Storage write failed";
+        }
+      });
+      if (!failedAreas.has("sync")) {
+        this.storedSync = { ...(current && current.sync ? current.sync : {}), ...syncPayload };
+      }
+      if (!failedAreas.has("local")) {
+        this.storedLocal = { ...(current && current.local ? current.local : {}), ...localPayload };
+      }
+      this.lastPersistError = firstError;
+      if (firstError) console.warn("BTE settings: persistence failed:", firstError);
       if (!options || !options.silent) {
         this.emit(settings);
       }
@@ -618,7 +645,14 @@
         areaName === "local" &&
         LOCAL_STORAGE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(changes, key));
       if (!syncChanged && !localChanged) return;
+      const stored = areaName === "sync" ? this.storedSync : this.storedLocal;
+      const ownWrite =
+        !!stored &&
+        Object.keys(changes).every((key) => sameStored(changes[key]?.newValue, stored[key]));
+      if (ownWrite) return;
+      const requestId = this.refreshSeq + 1;
       const latest = await this.refresh();
+      if (this.refreshSeq !== requestId) return;
       this.emit(latest);
     }
 
