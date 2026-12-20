@@ -568,8 +568,9 @@
       return safe;
     }
 
-    async persist(settings, options) {
-      const safe = this.stripSyncFields(settings);
+    persist(settings, options) {
+      const run = async () => {
+        const safe = this.stripSyncFields(settings);
       const deeplKey = settings.deepl?.apiKey || "";
       const microsoftKey = settings.microsoft?.apiKey || "";
       const microsoftRegion = settings.microsoft?.region || "";
@@ -632,6 +633,10 @@
       if (!options || !options.silent) {
         this.emit(settings);
       }
+      };
+      const task = this.persistChain.then(run, run);
+      this.persistChain = task.then(() => undefined, () => undefined);
+      return task;
     }
 
     async handleStorageChange(changes, areaName) {
