@@ -330,9 +330,12 @@
         if (Object.prototype.hasOwnProperty.call(storedV2, "excludeSelectors")) {
           storedSync.excludeSelectors = storedV2.excludeSelectors;
         }
+        // Legacy sync credentials must force a sanitized rewrite even when all other
+        // fields already match the normalized payload.
+        const legacySyncCredentials = this.hasCredentialFields(storedV2);
         syncCurrent = {
           ...syncData,
-          [STORAGE_KEY]: storedSync,
+          [STORAGE_KEY]: legacySyncCredentials ? storedV2 : storedSync,
           enabled: this.settings.enabled,
           selectedLanguage: this.settings.targetLanguage,
           language: this.settings.targetLanguage,
@@ -528,6 +531,27 @@
         delete safe.papago.clientSecret;
       }
       return safe;
+    }
+
+    hasCredentialFields(settings) {
+      if (!settings || typeof settings !== "object") return false;
+      const fields = [
+        ["deepl", "apiKey"],
+        ["microsoft", "apiKey"],
+        ["microsoft", "region"],
+        ["baidu", "appid"],
+        ["baidu", "secret"],
+        ["youdao", "appKey"],
+        ["youdao", "appSecret"],
+        ["papago", "clientId"],
+        ["papago", "clientSecret"],
+      ];
+      return fields.some(
+        ([group, key]) =>
+          settings[group] &&
+          typeof settings[group] === "object" &&
+          Object.prototype.hasOwnProperty.call(settings[group], key)
+      );
     }
 
     stripSyncFields(settings) {
