@@ -1,0 +1,261 @@
+name: Firefox rolling release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "manifest.json"
+      - "background.js"
+      - "main.js"
+      - "popup.html"
+      - "popup.js"
+      - "captions/**"
+      - "dom/**"
+      - "languages/**"
+      - "settings/**"
+      - "translation/**"
+      - "icon*.png"
+      - "LICENSE"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if the rolling release already points at this commit"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firefox-rolling-release
+  cancel-in-progress: false
+
+jobs:
+  firefox-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Check whether a rebuild is needed
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_REBUILD: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          TAG="firefox-build"
+          NEEDED="true"
+          if [ "${FORCE_REBUILD:-false}" != "true" ]; then
+            if BODY="$(gh release view "$TAG" --json body --jq .body 2>/dev/null)"; then
+              ASSETS="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+              if printf '%s\n' "$BODY" | grep -Fq "<!-- firefox-build-commit:${GITHUB_SHA} -->" \
+                && printf '%s\n' "$ASSETS" | grep -Fxq "bilibili-to-english-firefox.xpi" \
+                && printf '%s\n' "$ASSETS" | grep -Fxq "bilibili-to-english-firefox-unsigned.zip" \
+                && printf '%s\n' "$ASSETS" | grep -Fxq "updates.json"; then
+                NEEDED="false"
+              fi
+            fi
+          fi
+          echo "needed=$NEEDED" >> "$GITHUB_OUTPUT"
+          if [ "$NEEDED" = "false" ]; then
+            echo "Rolling release already contains the artifacts for commit ${GITHUB_SHA}; skipping rebuild."
+          fi
+
+      - name: Compute fork build version
+        id: version
+        if: steps.check.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="firefox-build"
+          PREV_BODY="$(mktemp)"
+          if ! gh release view "$TAG" --json body --jq .body > "$PREV_BODY" 2>/dev/null; then
+            : > "$PREV_BODY"
+          fi
+          PREVIOUS_BODY_FILE="$PREV_BODY" node - <<'NODE'
+          const fs = require("node:fs");
+          const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+          const base = String(manifest.version || "").trim();
+          const versionPattern = /^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/;
+          if (!versionPattern.test(base)) throw new Error(`Invalid manifest version: ${base}`);
+          if (base.split(".").length >= 4) {
+            throw new Error(`Manifest version ${base} already has 4 components; cannot append fork build component.`);
+          }
+          const previousBody = fs.readFileSync(process.env.PREVIOUS_BODY_FILE, "utf8");
+          const previousMatch = previousBody.match(/<!-- firefox-build-version:([0-9]+(?:\.[0-9]+){1,3}) -->/);
+          let previousBuild = 0;
+          if (previousMatch) {
+            const previous = previousMatch[1];
+            if (previous.startsWith(`${base}.`)) {
+              const suffix = previous.slice(base.length + 1);
+              if (/^[0-9]+$/.test(suffix)) previousBuild = Number(suffix);
+            }
+          }
+          const runNumber = Number.parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10) || 1;
+          const build = Math.max(previousBuild + 1, runNumber);
+          if (!Number.isSafeInteger(build) || build > 999999999) {
+            throw new Error(`Fork build number out of range: ${build}`);
+          }
+          const version = `${base}.${build}`;
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `base_version=${base}\nbuild_number=${build}\nversion=${version}\n`);
+          console.log(`Fork build version: ${version} (upstream base ${base})`);
+          NODE
+          rm -f "$PREV_BODY"
+
+      - name: Apply fork build version to manifest
+        if: steps.check.outputs.needed == 'true'
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+          manifest.version = process.env.BUILD_VERSION;
+          fs.writeFileSync("manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          console.log(`Set manifest version to ${manifest.version}`);
+          NODE
+
+      - name: Write web-ext config
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          cat > .web-ext-config.mjs <<'EOF'
+          export default {
+            sourceDir: ".",
+            artifactsDir: "web-ext-artifacts",
+            ignoreFiles: [
+              ".git", ".git/**", ".github", ".github/**", ".kilo", ".kilo/**",
+              "node_modules", "node_modules/**", "tests", "tests/**",
+              "coverage", "coverage/**", "playwright-report", "playwright-report/**",
+              "test-results", "test-results/**", "web-ext-artifacts", "web-ext-artifacts/**",
+              "unsigned-dist", "unsigned-dist/**", "signed-dist", "signed-dist/**",
+              "release", "release/**", ".web-ext-config.mjs", "web-ext-config.mjs",
+              ".web-extension-id", "package.json", "package-lock.json",
+              "eslint.config.js", "vitest.config.js", "playwright.config.js",
+              ".eslintcache", "README.md", "README.ru.md", "README.zh-CN.md",
+              "CONTRIBUTING.md"
+            ],
+            build: { overwriteDest: true },
+            sign: { channel: "unlisted" }
+          };
+          EOF
+
+      - name: Build unsigned package
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          npx --yes web-ext@10.10.0 build --source-dir . --artifacts-dir unsigned-dist --overwrite-dest --no-input
+          ZIP="$(find unsigned-dist -maxdepth 1 -name '*.zip' -print -quit)"
+          test -n "$ZIP"
+          mkdir -p release
+          cp "$ZIP" release/bilibili-to-english-firefox-unsigned.zip
+
+      - name: Verify signing credentials
+        if: steps.check.outputs.needed == 'true'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WEB_EXT_API_KEY:-}" ] || [ -z "${WEB_EXT_API_SECRET:-}" ]; then
+            echo "::error::Missing repository secrets WEB_EXT_API_KEY and WEB_EXT_API_SECRET."
+            echo "Add them under Settings > Secrets and variables > Actions > Repository secrets."
+            exit 1
+          fi
+
+      - name: Sign Firefox package (AMO unlisted)
+        if: steps.check.outputs.needed == 'true'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+        run: |
+          set -euo pipefail
+          npx --yes web-ext@10.10.0 sign --source-dir . --artifacts-dir signed-dist --channel unlisted --no-input
+          XPI="$(find signed-dist -maxdepth 1 -name '*.xpi' -print -quit)"
+          test -n "$XPI"
+          cp "$XPI" release/bilibili-to-english-firefox.xpi
+
+      - name: Generate Firefox update manifest
+        if: steps.check.outputs.needed == 'true'
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.version }}
+          UPDATE_BASE_URL: https://github.com/BobbyWibowo/BiliBili-To-English/releases/download/firefox-build
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const crypto = require("node:crypto");
+          const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+          const gecko = manifest.browser_specific_settings?.gecko || {};
+          const updateUrl = gecko.update_url || `${process.env.UPDATE_BASE_URL}/updates.json`;
+          const baseUrl = updateUrl.replace(/\/updates\.json$/, "");
+          const xpi = fs.readFileSync("release/bilibili-to-english-firefox.xpi");
+          const hash = crypto.createHash("sha256").update(xpi).digest("hex");
+          const updates = {
+            addons: {
+              [gecko.id]: {
+                updates: [{
+                  version: process.env.BUILD_VERSION,
+                  update_link: `${baseUrl}/bilibili-to-english-firefox.xpi`,
+                  update_hash: `sha256:${hash}`,
+                  applications: {
+                    gecko: { strict_min_version: gecko.strict_min_version || "128.0" },
+                  },
+                }],
+              },
+            },
+          };
+          fs.writeFileSync("release/updates.json", JSON.stringify(updates, null, 2) + "\n");
+          console.log(`Wrote release/updates.json for ${gecko.id} version ${process.env.BUILD_VERSION}`);
+          NODE
+
+      - name: Publish rolling GitHub release
+        if: steps.check.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_VERSION: ${{ steps.version.outputs.base_version }}
+          BUILD_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="firefox-build"
+          TITLE="Firefox build (rolling)"
+          COMMIT_SHORT="${GITHUB_SHA::7}"
+          SUBJECT="$(git log -1 --pretty=%s)"
+          BUILT_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          {
+            echo "Rolling Firefox build, rebuilt automatically from extension-affecting changes."
+            echo
+            echo "- Upstream manifest version: \`${BASE_VERSION}\`"
+            echo "- Fork signed build version: \`${BUILD_VERSION}\`"
+            echo "- Triggering commit: [\`${COMMIT_SHORT}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA})"
+            echo "- Commit message: ${SUBJECT}"
+            echo "- Built at: ${BUILT_AT}"
+            echo
+            echo "### Artifacts"
+            echo
+            echo "- \`bilibili-to-english-firefox.xpi\` — Mozilla unlisted-signed package for Firefox"
+            echo "- \`bilibili-to-english-firefox-unsigned.zip\` — unsigned package for temporary loading"
+            echo "- \`updates.json\` — Firefox self-hosted update manifest"
+            echo
+            echo "<!-- firefox-build-commit:${GITHUB_SHA} -->"
+            echo "<!-- firefox-build-version:${BUILD_VERSION} -->"
+          } > "$RUNNER_TEMP/release-notes.md"
+          ASSETS=(release/bilibili-to-english-firefox.xpi release/bilibili-to-english-firefox-unsigned.zip release/updates.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push --force origin "refs/tags/$TAG"
+            gh release edit "$TAG" --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes.md" --latest
+          else
+            gh release create "$TAG" "${ASSETS[@]}" --target "$GITHUB_SHA" --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes.md" --latest
+          fi

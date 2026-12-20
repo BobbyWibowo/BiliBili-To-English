@@ -115,6 +115,7 @@
     "gecko": {
       "id": "bilibili-translator@bilibili.com",
       "strict_min_version": "128.0",
+      "update_url": "https://github.com/BobbyWibowo/BiliBili-To-English/releases/download/firefox-build/updates.json",
       "data_collection_permissions": {
         "required": [
           "websiteContent"
