@@ -18,6 +18,8 @@
     comments: [
       "#commentapp",
       "bili-comments",
+      ".bili-dyn-comment",
+      ".bili-comment-container",
       ".reply-list",
       ".comment-container",
       ".comment-list",
@@ -607,10 +609,8 @@
       }
       this.observeMicroApps();
       try {
-        const app = document.getElementById("commentapp");
-        const biliComments =
-          (app ? app.querySelector("bili-comments") : null) || document.querySelector("bili-comments");
-        if (biliComments) this.queueNode(biliComments.shadowRoot || biliComments);
+        const root = this.observeCommentRoots();
+        if (root) this.queueNode(root);
       } catch (_error) {
       }
     }
@@ -1031,18 +1031,38 @@
       });
     }
 
+    observeCommentRoots() {
+      let firstRoot = null;
+      const visit = (root, depth) => {
+        if (!root || depth > 8) return;
+        this.observeRoot(root);
+        root.querySelectorAll("*").forEach((element) => {
+          if (element.shadowRoot) visit(element.shadowRoot, depth + 1);
+        });
+      };
+      try {
+        document.querySelectorAll("bili-comments").forEach((host) => {
+          if (!host.isConnected || !host.shadowRoot) return;
+          if (!firstRoot) firstRoot = host.shadowRoot;
+          visit(host.shadowRoot, 0);
+        });
+      } catch (_error) {
+      }
+      return firstRoot;
+    }
+
     startCommentsPoll() {
       if (this.commentPoll) {
         clearInterval(this.commentPoll);
       }
       this.commentPoll = setInterval(() => {
         if (!this.canRun() || document.hidden) return;
+        const root = this.observeCommentRoots();
+        if (!root) return;
         const app = document.getElementById("commentapp");
-        const biliComments = app ? app.querySelector("bili-comments") : null;
-        if (!biliComments) return;
-        const root = biliComments.shadowRoot || biliComments;
-        this.observeRoot(root);
-        this.queueNode(root);
+        if (app && app.contains(root.host)) {
+          this.queueNode(root);
+        }
         this.scanTimestamps();
       }, 250);
     }
@@ -1066,10 +1086,9 @@
         this.rescanWorkSeen = this.pageWork;
         this.queueNode(document.body);
         this.observeMicroApps();
-        const app = document.getElementById("commentapp");
-        const biliComments = app ? app.querySelector("bili-comments") : null;
-        if (biliComments) {
-          this.queueNode(biliComments.shadowRoot || biliComments);
+        const biliCommentsRoot = this.observeCommentRoots();
+        if (biliCommentsRoot) {
+          this.queueNode(biliCommentsRoot);
         }
         this.scanTimestamps();
       };
@@ -2261,12 +2280,9 @@
         }
       } catch (_error) {}
       try {
-        const biliComments =
-          document.getElementById("commentapp")?.querySelector("bili-comments") ||
-          document.querySelector("bili-comments");
-        if (biliComments?.shadowRoot) {
-          this.scanShadowRootTimestamps(biliComments.shadowRoot);
-        }
+        document.querySelectorAll("bili-comments").forEach((host) => {
+          if (host.shadowRoot) this.scanShadowRootTimestamps(host.shadowRoot);
+        });
       } catch (_error) {}
     }
 
