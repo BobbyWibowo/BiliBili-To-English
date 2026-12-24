@@ -619,7 +619,7 @@
 
     isUsageOptimized() {
       if (this.settings?.optimizeUsage !== true) return false;
-      const paidServices = ["deepl", "baidu", "youdao", "papago"];
+      const paidServices = ["azure", "deepl", "baidu", "youdao", "papago"];
       return this.serviceIds().some((id) => paidServices.includes(id));
     }
 
