@@ -2501,8 +2501,77 @@
       const now = Date.now();
       jobs.forEach((job) => {
         job.queuedAt = now;
-        this.danmakuJobs.push(job);
       });
+      this.preflightDanmakuCache(jobs)
+        .then((remaining) => {
+          if (!remaining.length) return;
+          const queuedAt = Date.now();
+          remaining.forEach((job) => {
+            job.queuedAt = queuedAt;
+          });
+          this.enqueueDanmakuJobs(remaining);
+        })
+        .catch(() => {
+          const queuedAt = Date.now();
+          jobs.forEach((job) => {
+            job.queuedAt = queuedAt;
+          });
+          this.enqueueDanmakuJobs(jobs);
+        });
+    }
+
+    async preflightDanmakuCache(jobs) {
+      const manager = this.translationManager;
+      if (!jobs.length || !manager || typeof manager.translateMany !== "function") return jobs;
+      if (!this.settings?.cache?.enabled) return jobs;
+      const groups = new Map();
+      jobs.forEach((job) => {
+        const key = `${job.language}::${job.titleCase ? 1 : 0}`;
+        if (!groups.has(key)) {
+          groups.set(key, {
+            language: job.language,
+            titleCase: !!job.titleCase,
+            jobs: [],
+          });
+        }
+        groups.get(key).jobs.push(job);
+      });
+      const remaining = [];
+      for (const group of groups.values()) {
+        let results = null;
+        try {
+          results = await manager.translateMany(
+            group.jobs.map((job) => job.source),
+            {
+              targetLanguage: group.language,
+              area: "danmaku",
+              titleCase: group.titleCase,
+              cacheOnly: true,
+            }
+          );
+        } catch (_error) {
+          results = null;
+        }
+        group.jobs.forEach((job, index) => {
+          const result = Array.isArray(results) ? results[index] : null;
+          if (result && (result.translation || result.fromCache)) {
+            this.applyTextResult(job, result.translation || null, true);
+            this.releaseJob(job);
+            return;
+          }
+          remaining.push(job);
+        });
+      }
+      return remaining;
+    }
+
+    enqueueDanmakuJobs(jobs) {
+      if (!jobs.length) return;
+      if (!this.canRun()) {
+        jobs.forEach((job) => this.releaseJob(job));
+        return;
+      }
+      this.danmakuJobs.push(...jobs);
       this.pumpDanmaku();
     }
 

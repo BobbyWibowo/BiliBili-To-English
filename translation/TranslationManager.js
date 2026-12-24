@@ -108,8 +108,8 @@
       this._lastSessionSweep = 0;
 
       this.IMPORTANT_MAX_LEN = 40;
-      this.EPHEMERAL_AREAS = new Set(["danmaku", "comments"]);
       this.seenCounts = new Map();
+      this.pendingPromotion = new Set();
       this.SEEN_COUNTS_MAX = 4000;
       this.pendingCachePuts = new Map();
       this.cachePutScheduled = false;
@@ -918,6 +918,7 @@
       // Refresh Map order so eviction is least-recently-used rather than FIFO.
       this.sessionCache.delete(key);
       this.sessionCache.set(key, sessionEntry);
+      this.promoteReusedCacheEntry(key, sessionEntry.value);
       return sessionEntry.value;
     }
 
@@ -931,7 +932,9 @@
       }
       memoryHit.updatedAt = Date.now();
       memoryHit.hits = (memoryHit.hits || 0) + 1;
-      return this.repairCachedCase(key, memoryHit);
+      const value = this.repairCachedCase(key, memoryHit);
+      this.promoteReusedCacheEntry(key, value);
+      return value;
     }
 
     lookupCache(key) {
@@ -1013,19 +1016,51 @@
       return fixed;
     }
 
-    isWorthPersisting(sourceText, area) {
-      const text = String(sourceText || "");
-      if (!text) return false;
-      const seen = (this.seenCounts.get(text) || 0) + 1;
+    markSeen(text) {
+      const key = String(text || "");
+      const prior = this.seenCounts.get(key);
+      if (prior !== undefined) {
+        const next = prior + 1;
+        this.seenCounts.delete(key);
+        this.seenCounts.set(key, next);
+        return next;
+      }
       if (this.seenCounts.size >= this.SEEN_COUNTS_MAX) {
         const oldest = this.seenCounts.keys().next().value;
         this.seenCounts.delete(oldest);
       }
-      this.seenCounts.set(text, seen);
+      this.seenCounts.set(key, 1);
+      return 1;
+    }
+
+    isWorthPersisting(sourceText, area) {
+      const text = String(sourceText || "");
+      if (!text) return false;
+      const seen = this.markSeen(text);
       if (seen >= 2) return true;
-      if (this.EPHEMERAL_AREAS.has(area)) return false;
       if (area === "captions") return true;
       return text.length <= this.IMPORTANT_MAX_LEN;
+    }
+
+    rememberPendingPromotion(key) {
+      this.pendingPromotion.delete(key);
+      if (this.pendingPromotion.size >= this.SEEN_COUNTS_MAX) {
+        this.pendingPromotion.delete(this.pendingPromotion.values().next().value);
+      }
+      this.pendingPromotion.add(key);
+    }
+
+    promoteReusedCacheEntry(key, value) {
+      if (!value || value === NEGATIVE_CACHE_SENTINEL) return;
+      if (!this.settings?.cache?.enabled) return;
+      if (!this.pendingPromotion.has(key)) return;
+      const seen = this.markSeen(this._keyText(key));
+      if (seen < 2) return;
+      this.pendingPromotion.delete(key);
+      // Repeated long comments/danmaku (or other text that missed the first-seen length
+      // threshold) are promoted to persistent cache once reused locally.
+      const ttlMs = this.settings.cache.ttlMs || 365 * 24 * 60 * 60 * 1000;
+      this.queueCachePut(key, value, ttlMs);
     }
 
     _keyTargetLanguage(key) {
@@ -1082,8 +1117,12 @@
       if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) return;
       if (!isNegative) {
         const area = options && options.area;
-        if (!this.isWorthPersisting(this._keyText(key), area)) return;
+        if (!this.isWorthPersisting(this._keyText(key), area)) {
+          this.rememberPendingPromotion(key);
+          return;
+        }
       }
+      this.pendingPromotion.delete(key);
       this.queueCachePut(key, value, ttlMs);
     }
 
@@ -1124,6 +1163,7 @@
       this.sessionBytes = 0;
       this.memoryCache.clear();
       this.seenCounts.clear();
+      this.pendingPromotion.clear();
       this.pendingCachePuts.clear();
       this.cachePutScheduled = false;
       this.pending.clear();
@@ -1484,7 +1524,10 @@
         if (!primaryEngine) continue;
         const primaryKey = this.buildKey(primaryEngine, sourceLanguage, targetLanguage, prepared);
         const syncPrimary = this.lookupCache(primaryKey);
-        if (syncPrimary === NEGATIVE_CACHE_SENTINEL) continue;
+        if (syncPrimary === NEGATIVE_CACHE_SENTINEL) {
+          if (options?.cacheOnly) results[index] = this.buildResult(null, primaryEngine, true);
+          continue;
+        }
         if (syncPrimary !== undefined) {
           results[index] = this.buildResult(syncPrimary, primaryEngine, true);
           if (syncPrimary) this.rememberKnownTranslated(syncPrimary, targetLanguage);
@@ -1539,6 +1582,7 @@
             }
             if (cached === NEGATIVE_CACHE_SENTINEL) {
               if (chainIndex === 0) {
+                if (options?.cacheOnly) results[index] = this.buildResult(null, engineName, true);
                 cacheHit = true;
                 break;
               }
@@ -1561,6 +1605,7 @@
           if (cacheHit) continue;
           if (this.isBackingOff(primaryKey)) continue;
           if (this.pending.has(primaryKey)) {
+            if (options?.cacheOnly) continue;
             waits.push(
               this.pending.get(primaryKey).then((entry) => {
                 const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
@@ -1582,6 +1627,8 @@
           newItemsByKey.get(primaryKey).indexes.push(index);
         }
       }
+
+      if (options?.cacheOnly) return results;
 
       if (!primaryEngine || newItemsByKey.size === 0) {
         if (waits.length) {

@@ -460,6 +460,77 @@ describe("TranslationManager fallback caching", () => {
     expect(noFallback.state.microsoftCalls).toBe(0);
   });
 
+  it("persists short comments and danmaku first-seen and promotes repeated longer ones", async () => {
+    const { manager, backend } = createHarness();
+    await manager.initialize();
+    const danmaku = "弹幕一";
+    const comment = "评论一";
+    await manager.translateMany([danmaku, comment], { area: "danmaku" });
+    await manager.translateMany([comment], { area: "comments" });
+    await manager.flushPersist();
+    expect(backend.entries.has(`v1::google::auto::en::${danmaku}`)).toBe(true);
+    expect(backend.entries.has(`v1::google::auto::en::${comment}`)).toBe(true);
+
+    const longComment = "长".repeat(60);
+    await manager.translateMany([longComment], { area: "comments" });
+    await manager.flushPersist();
+    expect(backend.entries.has(`v1::google::auto::en::${longComment}`)).toBe(false);
+
+    const cached = manager.peekCached(longComment, { area: "comments" });
+    expect(cached.translation).toBe(`G:${longComment}`);
+    await manager.flushPersist();
+    expect(backend.entries.has(`v1::google::auto::en::${longComment}`)).toBe(true);
+  });
+
+  it("supports cache-only batch lookups without starting engine work", async () => {
+    const { manager, backend, state } = createHarness();
+    await manager.initialize();
+    const key = "v1::google::auto::en::缓存";
+    backend.entries.set(key, {
+      value: "CACHED",
+      updatedAt: Date.now(),
+      expiresAt: Date.now() + 60_000,
+      hits: 0,
+    });
+    const results = await manager.translateMany(["缓存", "未缓存"], {
+      area: "danmaku",
+      cacheOnly: true,
+    });
+    expect(results[0]).toMatchObject({ translation: "CACHED", fromCache: true });
+    expect(results[1]).toMatchObject({ translation: null, fromCache: false });
+    expect(state.googleCalls).toBe(0);
+    expect(manager.pending.size).toBe(0);
+    expect(manager.pendingCachePuts.size).toBe(0);
+  });
+
+  it("cache-only lookups do not wait for in-flight non-cached duplicates", async () => {
+    const { manager, backend } = createHarness();
+    await manager.initialize();
+    const cachedKey = "v1::google::auto::en::已缓存";
+    const pendingKey = "v1::google::auto::en::翻译中";
+    backend.entries.set(cachedKey, {
+      value: "CACHED",
+      updatedAt: Date.now(),
+      expiresAt: Date.now() + 60_000,
+      hits: 0,
+    });
+    let resolvePending;
+    const pendingPromise = new Promise((resolve) => {
+      resolvePending = resolve;
+    });
+    manager.pending.set(pendingKey, pendingPromise);
+    const results = await Promise.race([
+      manager.translateMany(["已缓存", "翻译中"], { area: "danmaku", cacheOnly: true }),
+      new Promise((resolve) => setTimeout(() => resolve("timeout"), 200)),
+    ]);
+    expect(results).not.toBe("timeout");
+    expect(results[0]).toMatchObject({ translation: "CACHED", fromCache: true });
+    expect(results[1]).toMatchObject({ translation: null, fromCache: false });
+    resolvePending({ value: "DONE", engine: "google" });
+    await pendingPromise;
+    manager.pending.delete(pendingKey);
+  });
+
   it("enforces the session cache byte cap during bursts and evicts least-recently-used entries", async () => {
     const { manager } = createHarness();
     await manager.initialize();
