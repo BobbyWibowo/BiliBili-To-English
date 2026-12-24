@@ -200,8 +200,8 @@ describe("TranslationManager fallback caching", () => {
     expect(state.googleCalls).toBe(1);
     expect(state.microsoftCalls).toBe(1);
 
-    const googleKey = "v1::google::auto::en::你好";
-    const microsoftKey = "v1::microsoft::auto::en::你好";
+    const googleKey = "v1::google@2::auto::en::你好";
+    const microsoftKey = "v1::microsoft@2::auto::en::你好";
     expect(manager.sessionCache.has(googleKey)).toBe(false);
     expect(manager.sessionCache.get(microsoftKey).value).toBe("M:你好");
     expect(backend.entries.has(googleKey)).toBe(false);
@@ -241,8 +241,8 @@ describe("TranslationManager fallback caching", () => {
     });
     expect(state.googleCalls).toBe(1);
     expect(state.microsoftCalls).toBe(1);
-    expect(backend.entries.get("v1::google::auto::en::你好")).toBeUndefined();
-    expect(backend.entries.get("v1::microsoft::auto::en::你好").value).toBe("M:你好");
+    expect(backend.entries.get("v1::google@2::auto::en::你好")).toBeUndefined();
+    expect(backend.entries.get("v1::microsoft@2::auto::en::你好").value).toBe("M:你好");
   });
 
   it("caches a later fallback service under its own key after earlier fallbacks fail", async () => {
@@ -259,11 +259,11 @@ describe("TranslationManager fallback caching", () => {
     expect(state.microsoftCalls).toBe(1);
     expect(state.deeplCalls).toBe(1);
 
-    expect(manager.sessionCache.has("v1::google::auto::en::你好")).toBe(false);
-    expect(manager.sessionCache.has("v1::microsoft::auto::en::你好")).toBe(false);
+    expect(manager.sessionCache.has("v1::google@2::auto::en::你好")).toBe(false);
+    expect(manager.sessionCache.has("v1::microsoft@2::auto::en::你好")).toBe(false);
     expect(manager.sessionCache.get("v1::deepl::auto::en::你好").value).toBe("D:你好");
-    expect(backend.entries.has("v1::google::auto::en::你好")).toBe(false);
-    expect(backend.entries.has("v1::microsoft::auto::en::你好")).toBe(false);
+    expect(backend.entries.has("v1::google@2::auto::en::你好")).toBe(false);
+    expect(backend.entries.has("v1::microsoft@2::auto::en::你好")).toBe(false);
     expect(backend.entries.get("v1::deepl::auto::en::你好").value).toBe("D:你好");
 
     const reloaded = createManager(TranslationManager, settings);
@@ -298,12 +298,12 @@ describe("TranslationManager fallback caching", () => {
     expect(state.googleCalls).toBe(1);
     expect(state.microsoftCalls).toBe(1);
 
-    expect(manager.sessionCache.has("v1::google::auto::en::你好")).toBe(true);
-    expect(manager.sessionCache.has("v1::microsoft::auto::en::你好")).toBe(false);
-    expect(manager.sessionCache.has("v1::google::auto::en::世界")).toBe(false);
-    expect(manager.sessionCache.has("v1::microsoft::auto::en::世界")).toBe(true);
-    expect(backend.entries.has("v1::google::auto::en::世界")).toBe(false);
-    expect(backend.entries.has("v1::microsoft::auto::en::世界")).toBe(true);
+    expect(manager.sessionCache.has("v1::google@2::auto::en::你好")).toBe(true);
+    expect(manager.sessionCache.has("v1::microsoft@2::auto::en::你好")).toBe(false);
+    expect(manager.sessionCache.has("v1::google@2::auto::en::世界")).toBe(false);
+    expect(manager.sessionCache.has("v1::microsoft@2::auto::en::世界")).toBe(true);
+    expect(backend.entries.has("v1::google@2::auto::en::世界")).toBe(false);
+    expect(backend.entries.has("v1::microsoft@2::auto::en::世界")).toBe(true);
   });
 
   it("reports the actual fallback engine for initial results and pending waiters", async () => {
@@ -386,9 +386,9 @@ describe("TranslationManager fallback caching", () => {
     expect(state.microsoftCalls).toBe(0);
 
     expect(manager.sessionCache.has("v1::deepl::auto::en::你好")).toBe(false);
-    expect(manager.sessionCache.get("v1::google::auto::en::你好").value).toBe("G:你好");
+    expect(manager.sessionCache.get("v1::google@2::auto::en::你好").value).toBe("G:你好");
     expect(backend.entries.has("v1::deepl::auto::en::你好")).toBe(false);
-    expect(backend.entries.get("v1::google::auto::en::你好").value).toBe("G:你好");
+    expect(backend.entries.get("v1::google@2::auto::en::你好").value).toBe("G:你好");
 
     const second = await manager.translateMany(["你好"], { area: "page" });
     expect(second[0]).toMatchObject({
@@ -424,10 +424,10 @@ describe("TranslationManager fallback caching", () => {
     expect(state.microsoftCalls).toBe(1);
 
     expect(manager.sessionCache.has("v1::deepl::auto::en::你好")).toBe(false);
-    expect(manager.sessionCache.has("v1::google::auto::en::你好")).toBe(false);
-    expect(manager.sessionCache.get("v1::microsoft::auto::en::你好").value).toBe("M:你好");
-    expect(backend.entries.has("v1::google::auto::en::你好")).toBe(false);
-    expect(backend.entries.get("v1::microsoft::auto::en::你好").value).toBe("M:你好");
+    expect(manager.sessionCache.has("v1::google@2::auto::en::你好")).toBe(false);
+    expect(manager.sessionCache.get("v1::microsoft@2::auto::en::你好").value).toBe("M:你好");
+    expect(backend.entries.has("v1::google@2::auto::en::你好")).toBe(false);
+    expect(backend.entries.get("v1::microsoft@2::auto::en::你好").value).toBe("M:你好");
   });
 
   it("uses list order and allows disabling fallbacks", async () => {
@@ -468,24 +468,24 @@ describe("TranslationManager fallback caching", () => {
     await manager.translateMany([danmaku, comment], { area: "danmaku" });
     await manager.translateMany([comment], { area: "comments" });
     await manager.flushPersist();
-    expect(backend.entries.has(`v1::google::auto::en::${danmaku}`)).toBe(true);
-    expect(backend.entries.has(`v1::google::auto::en::${comment}`)).toBe(true);
+    expect(backend.entries.has(`v1::google@2::auto::en::${danmaku}`)).toBe(true);
+    expect(backend.entries.has(`v1::google@2::auto::en::${comment}`)).toBe(true);
 
     const longComment = "长".repeat(60);
     await manager.translateMany([longComment], { area: "comments" });
     await manager.flushPersist();
-    expect(backend.entries.has(`v1::google::auto::en::${longComment}`)).toBe(false);
+    expect(backend.entries.has(`v1::google@2::auto::en::${longComment}`)).toBe(false);
 
     const cached = manager.peekCached(longComment, { area: "comments" });
     expect(cached.translation).toBe(`G:${longComment}`);
     await manager.flushPersist();
-    expect(backend.entries.has(`v1::google::auto::en::${longComment}`)).toBe(true);
+    expect(backend.entries.has(`v1::google@2::auto::en::${longComment}`)).toBe(true);
   });
 
   it("supports cache-only batch lookups without starting engine work", async () => {
     const { manager, backend, state } = createHarness();
     await manager.initialize();
-    const key = "v1::google::auto::en::缓存";
+    const key = "v1::google@2::auto::en::缓存";
     backend.entries.set(key, {
       value: "CACHED",
       updatedAt: Date.now(),
@@ -506,8 +506,8 @@ describe("TranslationManager fallback caching", () => {
   it("cache-only lookups do not wait for in-flight non-cached duplicates", async () => {
     const { manager, backend } = createHarness();
     await manager.initialize();
-    const cachedKey = "v1::google::auto::en::已缓存";
-    const pendingKey = "v1::google::auto::en::翻译中";
+    const cachedKey = "v1::google@2::auto::en::已缓存";
+    const pendingKey = "v1::google@2::auto::en::翻译中";
     backend.entries.set(cachedKey, {
       value: "CACHED",
       updatedAt: Date.now(),
@@ -537,7 +537,7 @@ describe("TranslationManager fallback caching", () => {
     manager.SESSION_MAX_BYTES = 1500;
     manager.SESSION_TARGET_BYTES = 1100;
     manager._lastSessionSweep = Date.now();
-    const key = (suffix) => `v1::google::auto::en::${suffix}`;
+    const key = (suffix) => `v1::google@2::auto::en::${suffix}`;
     const value = "x".repeat(200);
     manager.storeCache(key("a"), value);
     manager.storeCache(key("b"), value);
@@ -555,7 +555,7 @@ describe("TranslationManager fallback caching", () => {
   it("deduplicates and chunks background cache key lookups", async () => {
     const { manager, backend } = createHarness();
     await manager.initialize();
-    const keys = Array.from({ length: 650 }, (_, index) => `v1::google::auto::en::item-${index}`);
+    const keys = Array.from({ length: 650 }, (_, index) => `v1::google@2::auto::en::item-${index}`);
     await manager.fetchPersistentEntries(keys.concat(keys));
     const gets = backend.messages.filter((message) => message?.type === "bte:cacheGet");
     expect(gets).toHaveLength(3);
@@ -571,9 +571,9 @@ describe("TranslationManager fallback caching", () => {
     const puts = backend.messages.filter((message) => message?.type === "bte:cachePut");
     expect(puts).toHaveLength(1);
     expect(puts[0].entries.map((entry) => entry.key)).toEqual([
-      "v1::google::auto::en::你好",
-      "v1::google::auto::en::世界",
-      "v1::google::auto::en::再见",
+      "v1::google@2::auto::en::你好",
+      "v1::google@2::auto::en::世界",
+      "v1::google@2::auto::en::再见",
     ]);
     expect(backend.entries.size).toBe(3);
     expect(backend.messages.some((message) => message?.type === "bte:cacheFlush")).toBe(true);
@@ -582,7 +582,7 @@ describe("TranslationManager fallback caching", () => {
   it("queries persistent entries from background without preloading them into a new tab", async () => {
     const { manager, settings, TranslationManager, state, backend } = createHarness();
     await manager.initialize();
-    backend.entries.set("v1::google::auto::en::你好", {
+    backend.entries.set("v1::google@2::auto::en::你好", {
       value: "CACHED:你好",
       updatedAt: Date.now(),
       expiresAt: Date.now() + 60_000,
@@ -591,7 +591,7 @@ describe("TranslationManager fallback caching", () => {
 
     const reloaded = createManager(TranslationManager, settings);
     await reloaded.initialize();
-    expect(reloaded.memoryCache.has("v1::google::auto::en::你好")).toBe(false);
+    expect(reloaded.memoryCache.has("v1::google@2::auto::en::你好")).toBe(false);
     expect(reloaded.peekCached("你好", { area: "page" }).translation).toBeNull();
 
     const result = await reloaded.translateMany(["你好"], { area: "page" });
@@ -602,13 +602,13 @@ describe("TranslationManager fallback caching", () => {
     });
     expect(state.googleCalls).toBe(0);
     expect(backend.messages.some((message) => message?.type === "bte:cacheGet")).toBe(true);
-    expect(reloaded.memoryCache.has("v1::google::auto::en::你好")).toBe(true);
+    expect(reloaded.memoryCache.has("v1::google@2::auto::en::你好")).toBe(true);
   });
 
   it("ignores fallback negative-cache sentinels and expires session negatives quickly", async () => {
     const { manager, state } = createHarness();
     await manager.initialize();
-    manager.storeNegativeCache("v1::microsoft::auto::en::你好");
+    manager.storeNegativeCache("v1::microsoft@2::auto::en::你好");
 
     expect(manager.peekCached("你好", { area: "page" }).translation).toBeNull();
     const result = await manager.translateMany(["你好"], { area: "page" });
@@ -619,7 +619,7 @@ describe("TranslationManager fallback caching", () => {
     });
     expect(state.googleCalls).toBe(1);
 
-    const key = "v1::google::auto::en::过期";
+    const key = "v1::google@2::auto::en::过期";
     manager.storeNegativeCache(key);
     const entry = manager.sessionCache.get(key);
     expect(entry.expiresAt).toBeGreaterThan(Date.now());

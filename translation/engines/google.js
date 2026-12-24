@@ -130,16 +130,19 @@
           throw error;
         }
       }
+      const collision = texts.some((text) => SPLIT_PATTERN.test(String(text || "")));
       let translatedJoined = null;
-      try {
-        translatedJoined = await this.requestScheduled(
-          texts.join(this.separator),
-          sourceLanguage,
-          targetLanguage,
-          priority
-        );
-      } catch (error) {
-        if (!error || !error.tooLong) throw error;
+      if (!collision) {
+        try {
+          translatedJoined = await this.requestScheduled(
+            texts.join(this.separator),
+            sourceLanguage,
+            targetLanguage,
+            priority
+          );
+        } catch (error) {
+          if (!error || !error.tooLong) throw error;
+        }
       }
       const parts = translatedJoined === null ? null : this.splitJoined(translatedJoined, texts.length);
       if (parts) {

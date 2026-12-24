@@ -151,9 +151,10 @@
       const lang = source && source !== target ? `${source}-${target}` : target;
       const priority = options?.priority;
       const groups = this.buildGroups(texts);
+      const runGroup = (group) => this.translateGroup(group, lang, false, priority);
       return ROOT.runEngineGroups(
         groups,
-        (group) => this.translateGroup(group, lang, false, priority),
+        (group) => ROOT.runGroupWithSizeSplit(group, runGroup),
         this.groupConcurrency || 1
       );
     }
@@ -206,7 +207,14 @@
         );
       }
 
-      const arr = Array.isArray(data?.text) ? data.text : [];
+      if (!Array.isArray(data?.text) || data.text.length !== texts.length) {
+        this.lastError = "malformed-response";
+        throw Object.assign(new Error("Yandex returned mismatched translations"), {
+          status: 502,
+          reason: "malformed-response",
+        });
+      }
+      const arr = data.text;
       this.lastError = null;
       this.cooldownUntil = 0;
       this.noteSuccess();

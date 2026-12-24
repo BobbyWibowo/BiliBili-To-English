@@ -8,6 +8,11 @@
   const LOG_PREFIX = "bteCacheV3:log:";
   const LEGACY_KEY = "btePersistentCacheV2";
   const CACHE_VERSION = "v1";
+  const ENGINE_CACHE_VERSIONS = Object.freeze({
+    google: 2,
+    microsoft: 2,
+    baidu: 2,
+  });
   const NEGATIVE = "__BTE_NO_TRANSLATION__";
   const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
   const DEFAULT_MAX_ENTRIES = 80000;
@@ -43,15 +48,37 @@
     return key === BASE_KEY || key === LEGACY_KEY || key === "bteNamesV1" || String(key).startsWith(LOG_PREFIX);
   }
 
+  function engineCacheVersion(engine) {
+    const version = Number(ENGINE_CACHE_VERSIONS[String(engine || "")]);
+    return Number.isInteger(version) && version > 1 ? version : 1;
+  }
+
+  function engineCacheToken(engine) {
+    const name = String(engine || "");
+    const version = engineCacheVersion(name);
+    return version > 1 ? `${name}@${version}` : name;
+  }
+
+  function parseEngineToken(token) {
+    const raw = String(token || "");
+    const match = /^(.*)@(\d+)$/.exec(raw);
+    if (!match) return { engine: raw, version: 1 };
+    const version = Number(match[2]);
+    if (!Number.isInteger(version) || version < 1) return { engine: raw, version: 1 };
+    return { engine: match[1], version };
+  }
+
   function cacheKey(engine, sourceLanguage, targetLanguage, text) {
-    return `${CACHE_VERSION}::${engine}::${sourceLanguage || "auto"}::${targetLanguage}::${text}`;
+    return `${CACHE_VERSION}::${engineCacheToken(engine)}::${sourceLanguage || "auto"}::${targetLanguage}::${text}`;
   }
 
   function parseCacheKey(key) {
     const parts = String(key).split("::");
     if (parts.length < 5 || parts[0] !== CACHE_VERSION) return null;
+    const engineInfo = parseEngineToken(parts[1]);
     return {
-      engine: parts[1],
+      engine: engineInfo.engine,
+      engineVersion: engineInfo.version,
       sourceLanguage: parts[2],
       targetLanguage: parts[3],
       text: parts.slice(4).join("::"),
@@ -59,7 +86,12 @@
   }
 
   function isCurrentCacheKey(key) {
-    return String(key).startsWith(`${CACHE_VERSION}::`);
+    const value = String(key);
+    if (!value.startsWith(`${CACHE_VERSION}::`)) return false;
+    const parts = value.split("::");
+    if (parts.length < 5) return false;
+    const engineInfo = parseEngineToken(parts[1]);
+    return engineInfo.version === engineCacheVersion(engineInfo.engine);
   }
 
   // Exact UTF-8 byte length of JSON.stringify(text), including surrounding quotes.
@@ -447,9 +479,11 @@
     LOG_PREFIX,
     LEGACY_KEY,
     CACHE_VERSION,
+    ENGINE_CACHE_VERSIONS,
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_ENTRIES,
     isCacheKey,
+    engineCacheVersion,
     cacheKey,
     parseCacheKey,
     isCurrentCacheKey,

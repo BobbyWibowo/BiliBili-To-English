@@ -231,9 +231,11 @@
       const to = this.toBaiduLang(options?.targetLanguage) || "en";
       const priority = options?.priority;
       const groups = this.buildGroups(texts, options);
+      const context = { appid, secret, from, to };
+      const runGroup = (group) => this.schedule(() => this.translateGroup(group, context), priority);
       return ROOT.runEngineGroups(
         groups,
-        (group) => this.schedule(() => this.translateGroup(group, { appid, secret, from, to }), priority),
+        (group) => ROOT.runGroupWithSizeSplit(group, runGroup),
         this.groupConcurrency || 1
       );
     }
@@ -272,14 +274,20 @@
       }
       const results = Array.isArray(data?.trans_result) ? data.trans_result : [];
       if (!results.length) {
-        throw new Error("Baidu returned no trans_result");
+        throw Object.assign(new Error("Baidu returned no trans_result"), {
+          status: res.status >= 400 ? res.status : 502,
+        });
       }
       this.noteSuccess();
       if (results.length === items.length) {
-        return items.map((input, i) => {
+        let malformed = false;
+        const output = items.map((input, i) => {
+          if (typeof results[i]?.dst !== "string") malformed = true;
           const dst = typeof results[i]?.dst === "string" ? results[i].dst.trim() : "";
           return dst && dst !== input ? dst : null;
         });
+        if (malformed) output.partialFailure = true;
+        return output;
       }
       const bySrc = new Map();
       results.forEach((r) => {
@@ -287,10 +295,14 @@
           bySrc.set(r.src.trim(), r.dst.trim());
         }
       });
-      return items.map((input) => {
+      let unresolved = 0;
+      const output = items.map((input) => {
+        if (!bySrc.has(input)) unresolved += 1;
         const dst = bySrc.get(input);
         return dst && dst !== input ? dst : null;
       });
+      if (unresolved) output.partialFailure = true;
+      return output;
     }
   }
 

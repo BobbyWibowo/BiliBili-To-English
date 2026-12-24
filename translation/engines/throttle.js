@@ -122,47 +122,125 @@
 
   ROOT.parseRetryAfterMs = parseRetryAfterMs;
 
-  ROOT.buildTextGroups = function buildTextGroups(texts, limits, measure) {
+  ROOT.isBatchTooLargeError = function isBatchTooLargeError(error) {
+    if (!error) return false;
+    if (error.tooLong || error.tooLarge || error.reason === "batch-too-large") return true;
+    const status = Number(error.status) || 0;
+    if (status === 413) return true;
+    if (status !== 400) return false;
+    const message = [
+      error.message,
+      error.code,
+      error.payload && error.payload.error && error.payload.error.code,
+      error.payload && error.payload.error && error.payload.error.message,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return /too (large|long)|(request|payload|body).*(size|length).*(exceed|limit|large)|maximum.*(size|length|characters)/i.test(
+      message
+    );
+  };
+
+  ROOT.buildPackedGroups = function buildPackedGroups(entries, limits, measure) {
     const maxItems = limits && limits.maxItems > 0 ? limits.maxItems : 25;
     const maxChars = limits && limits.maxChars > 0 ? limits.maxChars : 4000;
-    const groups = [];
-    let current = [];
-    let chars = 0;
-    texts.forEach((text) => {
-      const add = typeof measure === "function" ? measure(text) : String(text || "").length;
-      if (current.length > 0 && (current.length >= maxItems || chars + add > maxChars)) {
-        groups.push(current);
-        current = [];
-        chars = 0;
+    const bins = [];
+    (Array.isArray(entries) ? entries : []).forEach((entry, index) => {
+      const add = typeof measure === "function" ? measure(entry, index) : String(entry || "").length;
+      let target = null;
+      for (let i = 0; i < bins.length; i += 1) {
+        const bin = bins[i];
+        if (bin.entries.length < maxItems && bin.chars + add <= maxChars) {
+          target = bin;
+          break;
+        }
       }
-      current.push(text);
-      chars += add;
+      if (!target) {
+        target = { entries: [], chars: 0 };
+        bins.push(target);
+      }
+      target.entries.push(entry);
+      target.chars += add;
     });
-    if (current.length) groups.push(current);
-    return groups;
+    return bins.map((bin) => bin.entries);
+  };
+
+  ROOT.buildTextGroups = function buildTextGroups(texts, limits, measure) {
+    const indexed = (Array.isArray(texts) ? texts : []).map((text, index) => ({ text, index }));
+    const packed = ROOT.buildPackedGroups(indexed, limits, (entry) =>
+      typeof measure === "function" ? measure(entry.text) : String(entry.text || "").length
+    );
+    return packed.map((entries) => {
+      const group = entries.map((entry) => entry.text);
+      Object.defineProperty(group, "__bteIndices", {
+        value: entries.map((entry) => entry.index),
+        enumerable: false,
+      });
+      return group;
+    });
+  };
+
+  ROOT.runGroupWithSizeSplit = async function runGroupWithSizeSplit(group, runGroup, maxDepth = 10) {
+    const run = async (part, depth) => {
+      try {
+        return await runGroup(part);
+      } catch (error) {
+        if (part.length > 1 && depth < maxDepth && ROOT.isBatchTooLargeError(error)) {
+          const middle = Math.ceil(part.length / 2);
+          const left = await run(part.slice(0, middle), depth + 1);
+          const right = await run(part.slice(middle), depth + 1);
+          const combined = left.concat(right);
+          if ((left && left.partialFailure) || (right && right.partialFailure)) {
+            combined.partialFailure = true;
+          }
+          return combined;
+        }
+        throw error;
+      }
+    };
+    return run(group, 0);
   };
 
   // A failed group comes back as nulls with partialFailure set; only all groups failing throws.
   ROOT.runEngineGroups = async function runEngineGroups(groups, runGroup, concurrency = 1) {
     const limit = Math.max(1, Math.min(Math.floor(concurrency) || 1, groups.length || 1));
+    const hasGroupIndices =
+      groups.length > 0 && groups.every((group) => Array.isArray(group && group.__bteIndices));
+    const total = groups.reduce((sum, group) => sum + group.length, 0);
+    const output = hasGroupIndices ? new Array(total) : [];
+    const assignGroup = (group, translated) => {
+      const values = Array.isArray(translated) ? translated : null;
+      if (hasGroupIndices) {
+        const indices = group.__bteIndices;
+        for (let i = 0; i < group.length; i += 1) {
+          const target = indices[i];
+          if (Number.isInteger(target) && target >= 0) {
+            output[target] = values && values[i] ? values[i] : null;
+          }
+        }
+        return;
+      }
+      for (let i = 0; i < group.length; i += 1) {
+        output.push(values && values[i] ? values[i] : null);
+      }
+    };
     if (limit <= 1) {
-      const output = [];
       let failed = 0;
+      let partial = false;
       let lastError = null;
       for (const group of groups) {
         try {
           const translated = await runGroup(group);
-          for (let i = 0; i < group.length; i += 1) {
-            output.push(Array.isArray(translated) && translated[i] ? translated[i] : null);
-          }
+          assignGroup(group, translated);
+          if (translated && translated.partialFailure) partial = true;
         } catch (error) {
           failed += 1;
           lastError = error;
-          for (let i = 0; i < group.length; i += 1) output.push(null);
+          assignGroup(group, null);
         }
       }
       if (failed && failed === groups.length) throw lastError;
-      if (failed) output.partialFailure = true;
+      if (failed || partial) output.partialFailure = true;
       return output;
     }
     const results = new Array(groups.length);
@@ -180,23 +258,22 @@
       }
     });
     await Promise.all(workers);
-    const output = [];
     let failed = 0;
+    let partial = false;
     let lastError = null;
     groups.forEach((group, index) => {
       const result = results[index];
       if (result && result.ok) {
-        for (let i = 0; i < group.length; i += 1) {
-          output.push(Array.isArray(result.translated) && result.translated[i] ? result.translated[i] : null);
-        }
+        assignGroup(group, result.translated);
+        if (result.translated && result.translated.partialFailure) partial = true;
         return;
       }
       failed += 1;
       lastError = result ? result.error : lastError;
-      for (let i = 0; i < group.length; i += 1) output.push(null);
+      assignGroup(group, null);
     });
     if (failed && failed === groups.length) throw lastError;
-    if (failed) output.partialFailure = true;
+    if (failed || partial) output.partialFailure = true;
     return output;
   };
 

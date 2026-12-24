@@ -173,6 +173,13 @@
         this.lastError = "unexpected-response";
         throw Object.assign(new Error("Azure Translator returned no translations"), { status: 502 });
       }
+      if (payload.length !== texts.length) {
+        this.lastError = "malformed-response";
+        throw Object.assign(new Error("Azure Translator returned mismatched translations"), {
+          status: 502,
+          reason: "malformed-response",
+        });
+      }
       this.noteSuccess();
       this.lastError = null;
       return payload.map((row, index) => this.sanitizeOutput(row?.translations?.[0]?.text, texts[index]));
@@ -194,9 +201,10 @@
       };
       const safeTexts = texts.map((text) => String(text || ""));
       const groups = this.buildGroups(safeTexts);
+      const runGroup = (group) => this.translateGroup(group, ctx);
       return ROOT.runEngineGroups(
         groups,
-        (group) => this.translateGroup(group, ctx),
+        (group) => ROOT.runGroupWithSizeSplit(group, runGroup),
         this.groupConcurrency || 1
       );
     }

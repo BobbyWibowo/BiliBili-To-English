@@ -19,8 +19,8 @@ test("translates in-place dynamic comments when shadow roots attach after insert
   await popup.goto(extension.url("popup.html"));
   const putResponse = await popup.evaluate(async () => {
     const entries = [
-      { key: "v1::google::auto::en::评论", value: "Comment", ttlMs: 60 * 60 * 1000 },
-      { key: "v1::google::auto::en::胡桃", value: "Hu Tao", ttlMs: 60 * 60 * 1000 },
+      { key: "v1::google@2::auto::en::评论", value: "Comment", ttlMs: 60 * 60 * 1000 },
+      { key: "v1::google@2::auto::en::胡桃", value: "Hu Tao", ttlMs: 60 * 60 * 1000 },
     ];
     return await new Promise((resolve) => {
       chrome.runtime.sendMessage({ type: "bte:cachePut", entries }, resolve);

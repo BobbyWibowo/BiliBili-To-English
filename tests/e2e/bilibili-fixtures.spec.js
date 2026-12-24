@@ -26,11 +26,11 @@ test("translates a Bilibili-like homepage, trending links, attributes, and shado
   const putResponse = await popup.evaluate(async () => {
     const entries = [
       {
-        key: "v1::google::auto::en::今年你在B站全勤了吗",
+        key: "v1::google@2::auto::en::今年你在B站全勤了吗",
         value: "Did you hit every day on Bilibili this year?",
         ttlMs: 60 * 60 * 1000,
       },
-      { key: "v1::google::auto::en::胡桃", value: "Hu Tao", ttlMs: 60 * 60 * 1000 },
+      { key: "v1::google@2::auto::en::胡桃", value: "Hu Tao", ttlMs: 60 * 60 * 1000 },
     ];
     return await new Promise((resolve) => {
       chrome.runtime.sendMessage({ type: "bte:cachePut", entries }, resolve);

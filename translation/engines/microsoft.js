@@ -188,6 +188,9 @@
             retryAfter: res.retryAfter || "",
           });
         }
+        if (res.status === 413) {
+          throw Object.assign(new Error("Bing rejected oversized request (413)"), { status: 413 });
+        }
         const payload = parseJsonSafe(res.text);
         const statusCode = payload?.StatusCode || payload?.statusCode || 200;
         if (statusCode === 205 && !retried) {
@@ -195,6 +198,12 @@
           return post(value, true);
         }
         if (!Array.isArray(payload)) {
+          const message = payload?.error?.message || payload?.message || "";
+          const oversized = Object.assign(new Error(message || `Bing rejected request (${res.status})`), {
+            status: res.status,
+            payload,
+          });
+          if (ROOT.isBatchTooLargeError(oversized)) throw oversized;
           this.noteBingThrottle(0);
           throw Object.assign(new Error(`Bing returned no translation (${res.status || "no response"})`), {
             status: res.status >= 400 ? res.status : 502,
@@ -217,12 +226,25 @@
           const out = await post(items[0], false);
           return [this.sanitizeOutput(out, items[0])];
         }
-        const joined = await post(items.join(SEP), false);
+        const canJoin = !items.some((text) => SPLIT_RE.test(String(text || "")));
+        let joined = null;
+        let joinError = null;
+        if (canJoin) {
+          try {
+            joined = await post(items.join(SEP), false);
+          } catch (error) {
+            if (!ROOT.isBatchTooLargeError(error)) throw error;
+            joinError = error;
+          }
+        }
         const parts = typeof joined === "string" ? joined.split(SPLIT_RE) : [];
-        if (parts.length === items.length) {
+        if (canJoin && parts.length === items.length) {
           return items.map((input, i) => this.sanitizeOutput(parts[i], input));
         }
-        if (depth >= 4) return items.map(() => null);
+        if (depth >= 5) {
+          if (joinError) throw joinError;
+          return items.map(() => null);
+        }
         const mid = Math.ceil(items.length / 2);
         const left = await translateChunkOfTexts(items.slice(0, mid), depth + 1);
         const right = await translateChunkOfTexts(items.slice(mid), depth + 1);
@@ -420,6 +442,14 @@
     }
 
     async translateWithEdgeToken(texts, options, priority) {
+      return ROOT.runGroupWithSizeSplit(
+        texts,
+        (group) => this.translateEdgeGroup(group, options, priority),
+        5
+      );
+    }
+
+    async translateEdgeGroup(texts, options, priority) {
       const token = await this.ensureToken(false, priority);
       const url = this.buildUrl(options?.targetLanguage, options?.sourceLanguage);
       const headers = {
@@ -427,9 +457,18 @@
         Authorization: `Bearer ${token}`,
       };
       const body = texts.map((text) => ({ text }));
+      const mapPayload = (payload) => {
+        if (!Array.isArray(payload) || payload.length !== texts.length) {
+          throw Object.assign(new Error("Microsoft translation returned mismatched rows"), {
+            status: 502,
+            reason: "malformed-response",
+          });
+        }
+        return payload.map((row, index) => this.sanitizeOutput(row?.translations?.[0]?.text, texts[index]));
+      };
       try {
         const payload = await this.performTranslateRequest(url, body, headers, priority);
-        return payload.map((row, index) => this.sanitizeOutput(row?.translations?.[0]?.text, texts[index]));
+        return mapPayload(payload);
       } catch (error) {
         if (error?.status === 401 || error?.status === 403) {
           this.authToken = "";
@@ -437,7 +476,7 @@
           const renewed = await this.ensureToken(true, priority);
           headers.Authorization = `Bearer ${renewed}`;
           const retryPayload = await this.performTranslateRequest(url, body, headers, priority);
-          return retryPayload.map((row, index) => this.sanitizeOutput(row?.translations?.[0]?.text, texts[index]));
+          return mapPayload(retryPayload);
         }
         throw error;
       }

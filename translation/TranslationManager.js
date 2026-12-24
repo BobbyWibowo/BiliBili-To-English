@@ -4,6 +4,11 @@
   const NEGATIVE_CACHE_SENTINEL = "__BTE_NO_TRANSLATION__";
   const NEGATIVE_CACHE_TTL_MS = 2 * 60 * 1000;
   const CACHE_KEY_VERSION = "v1";
+  const CACHE_KEY_ENGINE_VERSIONS = Object.freeze({
+    google: 2,
+    microsoft: 2,
+    baidu: 2,
+  });
   const CACHE_GET_BATCH_SIZE = 300;
 
   const COUNT_LABEL_MAX_CHARS = 4;
@@ -695,7 +700,10 @@
       if (ROOT.CacheStore && typeof ROOT.CacheStore.cacheKey === "function") {
         return ROOT.CacheStore.cacheKey(engine, sourceLanguage, targetLanguage, text);
       }
-      return `${CACHE_KEY_VERSION}::${engine}::${sourceLanguage || "auto"}::${targetLanguage}::${text}`;
+      const engineVersion = Number(CACHE_KEY_ENGINE_VERSIONS[String(engine || "")]);
+      const engineToken =
+        Number.isInteger(engineVersion) && engineVersion > 1 ? `${engine}@${engineVersion}` : engine;
+      return `${CACHE_KEY_VERSION}::${engineToken}::${sourceLanguage || "auto"}::${targetLanguage}::${text}`;
     }
 
     getDictionaryTranslation(text) {
@@ -1185,29 +1193,34 @@
         engine && typeof engine.batchLimits === "function"
           ? engine.batchLimits(options || {})
           : { maxItems: engine?.maxItemsPerRequest || 25, maxChars: engine?.maxCharsPerRequest || 4000 };
-      const maxItems = limits?.maxItems > 0 ? limits.maxItems : 25;
-      const maxChars = limits?.maxChars > 0 ? limits.maxChars : 4000;
       const measure =
         engine && typeof engine.measureBatchUnit === "function"
           ? (text) => engine.measureBatchUnit(text, options || {})
           : (text) => String(text || "").length;
-      const batches = [];
-      let current = [];
-      let chars = 0;
+      if (typeof ROOT.buildPackedGroups === "function") {
+        return ROOT.buildPackedGroups(items, limits, (item) => measure(item.text));
+      }
+      const maxItems = limits?.maxItems > 0 ? limits.maxItems : 25;
+      const maxChars = limits?.maxChars > 0 ? limits.maxChars : 4000;
+      const bins = [];
       items.forEach((item) => {
         const add = measure(item.text);
-        if (current.length > 0 && (current.length >= maxItems || chars + add > maxChars)) {
-          batches.push(current);
-          current = [];
-          chars = 0;
+        let target = null;
+        for (let i = 0; i < bins.length; i += 1) {
+          const bin = bins[i];
+          const chars = bin.reduce((sum, entry) => sum + measure(entry.text), 0);
+          if (bin.length < maxItems && chars + add <= maxChars) {
+            target = bin;
+            break;
+          }
         }
-        current.push(item);
-        chars += add;
+        if (!target) {
+          target = [];
+          bins.push(target);
+        }
+        target.push(item);
       });
-      if (current.length) {
-        batches.push(current);
-      }
-      return batches;
+      return bins;
     }
 
     buildEngineOptions(engineName, options) {

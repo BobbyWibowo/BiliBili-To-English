@@ -685,7 +685,7 @@ describe("HoYoverse glossary translation integration", () => {
     const out = await first.manager.translateMany(["原神好玩"], { area: "page", targetLanguage: "en" });
     expect(out[0].translation).toBeNull();
     expect(first.state.received).toHaveLength(2);
-    const maskedKey = `v1::google::auto::en::${first.state.received[0][0]}`;
+    const maskedKey = `v1::google@2::auto::en::${first.state.received[0][0]}`;
     expect(first.manager.sessionCache.has(maskedKey)).toBe(false);
     expect(first.manager.memoryCache.has(maskedKey)).toBe(false);
     expect(
@@ -709,8 +709,8 @@ describe("HoYoverse glossary translation integration", () => {
     expect(second.state.received).toHaveLength(2);
     const [firstText, secondText] = second.state.received[0];
     expect(secondText).toBe("另一个");
-    const firstKey = `v1::google::auto::en::${firstText}`;
-    const secondKey = "v1::google::auto::en::另一个";
+    const firstKey = `v1::google@2::auto::en::${firstText}`;
+    const secondKey = "v1::google@2::auto::en::另一个";
     expect(second.manager.sessionCache.has(firstKey)).toBe(false);
     expect(second.manager.sessionCache.get(secondKey)?.value).toBe("__BTE_NO_TRANSLATION__");
     expect(second.manager.failureBackoff.has(secondKey)).toBe(false);

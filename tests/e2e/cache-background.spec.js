@@ -31,7 +31,7 @@ test("serves persistent cache from background and clears it from popup", async (
           type: "bte:cachePut",
           entries: [
             {
-              key: "v1::google::auto::en::测试文本",
+              key: "v1::google@2::auto::en::测试文本",
               value: "Cached text",
               ttlMs: 60 * 60 * 1000,
             },

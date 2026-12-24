@@ -204,3 +204,40 @@ describe("CacheStore accounting and hybrid logs", () => {
     expect(decoded.bytes).toBe(store.entryBytes(key, "Late", decoded.entries.get(key)));
   });
 });
+
+describe("CacheStore engine-scoped key versions", () => {
+  it("versions only engines whose output semantics changed", () => {
+    const store = loadCacheStore();
+    expect(store.ENGINE_CACHE_VERSIONS).toEqual({ google: 2, microsoft: 2, baidu: 2 });
+    for (const engine of ["google", "microsoft", "baidu"]) {
+      expect(store.cacheKey(engine, "auto", "en", "你好")).toBe(`v1::${engine}@2::auto::en::你好`);
+      expect(store.engineCacheVersion(engine)).toBe(2);
+    }
+    for (const engine of ["deepl", "azure", "yandex", "youdao", "papago"]) {
+      expect(store.cacheKey(engine, "auto", "en", "你好")).toBe(`v1::${engine}::auto::en::你好`);
+      expect(store.engineCacheVersion(engine)).toBe(1);
+    }
+  });
+
+  it("parses engine tokens and treats only current engine versions as current", () => {
+    const store = loadCacheStore();
+    expect(store.parseCacheKey("v1::google@2::auto::en::a::b")).toMatchObject({
+      engine: "google",
+      engineVersion: 2,
+      sourceLanguage: "auto",
+      targetLanguage: "en",
+      text: "a::b",
+    });
+    expect(store.parseCacheKey("v1::deepl::auto::en::你好")).toMatchObject({
+      engine: "deepl",
+      engineVersion: 1,
+    });
+    expect(store.isCurrentCacheKey("v1::google@2::auto::en::你好")).toBe(true);
+    expect(store.isCurrentCacheKey("v1::google::auto::en::你好")).toBe(false);
+    expect(store.isCurrentCacheKey("v1::microsoft@2::auto::en::你好")).toBe(true);
+    expect(store.isCurrentCacheKey("v1::microsoft::auto::en::你好")).toBe(false);
+    expect(store.isCurrentCacheKey("v1::deepl::auto::en::你好")).toBe(true);
+    expect(store.isCurrentCacheKey("v1::google@1::auto::en::你好")).toBe(false);
+    expect(store.isCurrentCacheKey("v2::google@2::auto::en::你好")).toBe(false);
+  });
+});

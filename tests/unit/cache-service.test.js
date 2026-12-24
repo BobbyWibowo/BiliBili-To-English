@@ -72,15 +72,15 @@ describe("background CacheService", () => {
 
     const ttlMs = 60 * 60 * 1000;
     await service.put([
-      { key: "v1::google::auto::en::你好", value: "Hello", ttlMs },
-      { key: "v1::microsoft::auto::en::世界", value: "World", ttlMs },
+      { key: "v1::google@2::auto::en::你好", value: "Hello", ttlMs },
+      { key: "v1::microsoft@2::auto::en::世界", value: "World", ttlMs },
     ]);
     expect(service.entries.size).toBe(2);
-    const got = await service.get(["v1::google::auto::en::你好", "missing"]);
+    const got = await service.get(["v1::google@2::auto::en::你好", "missing"]);
     expect(got).toMatchObject({
       ok: true,
       entries: {
-        "v1::google::auto::en::你好": { value: "Hello", hits: 1 },
+        "v1::google@2::auto::en::你好": { value: "Hello", hits: 1 },
       },
     });
     expect(got.entries.missing).toBeUndefined();
@@ -91,8 +91,8 @@ describe("background CacheService", () => {
     const stats = await reloaded.stats();
     expect(stats).toMatchObject({ ok: true, count: 2, maxEntries: 80000, maxBytes: 10 * 1024 * 1024 });
     expect(stats.bytes).toBeGreaterThan(0);
-    const again = await reloaded.get(["v1::google::auto::en::你好"]);
-    expect(again.entries["v1::google::auto::en::你好"]).toMatchObject({
+    const again = await reloaded.get(["v1::google@2::auto::en::你好"]);
+    expect(again.entries["v1::google@2::auto::en::你好"]).toMatchObject({
       value: "Hello",
       hits: 2,
     });
@@ -112,26 +112,26 @@ describe("background CacheService", () => {
     const service = new CacheService();
     await service.ensureLoaded();
     for (let i = 0; i < 105; i += 1) {
-      await service.put([{ key: `v1::google::auto::en::item-${i}`, value: `T${i}`, ttlMs: 60_000 }]);
+      await service.put([{ key: `v1::google@2::auto::en::item-${i}`, value: `T${i}`, ttlMs: 60_000 }]);
     }
     await service.flush();
     expect(service.entries.size).toBeLessThanOrEqual(100);
-    expect(service.entries.has("v1::google::auto::en::item-0")).toBe(false);
-    expect(service.entries.has("v1::google::auto::en::item-104")).toBe(true);
+    expect(service.entries.has("v1::google@2::auto::en::item-0")).toBe(false);
+    expect(service.entries.has("v1::google@2::auto::en::item-104")).toBe(true);
     expect(local[CacheStore.BASE_KEY]).toBeTruthy();
     const rows = JSON.parse(local[CacheStore.BASE_KEY]);
     expect(rows.length).toBeLessThanOrEqual(100);
-    expect(rows.some((row) => row[0] === "v1::google::auto::en::item-0")).toBe(false);
+    expect(rows.some((row) => row[0] === "v1::google@2::auto::en::item-0")).toBe(false);
     const serialized = Object.values(local)
       .filter((value) => typeof value === "string")
       .join("\n");
-    expect(serialized).not.toContain("v1::google::auto::en::item-0");
+    expect(serialized).not.toContain("v1::google@2::auto::en::item-0");
 
     const reloaded = new CacheService();
     await reloaded.ensureLoaded();
     expect(reloaded.entries.size).toBeLessThanOrEqual(100);
-    expect(reloaded.entries.has("v1::google::auto::en::item-0")).toBe(false);
-    expect(reloaded.entries.has("v1::google::auto::en::item-104")).toBe(true);
+    expect(reloaded.entries.has("v1::google@2::auto::en::item-0")).toBe(false);
+    expect(reloaded.entries.has("v1::google@2::auto::en::item-104")).toBe(true);
   });
 
   it("defers hit metadata writes and coalesces them into the next flush", async () => {
@@ -140,15 +140,15 @@ describe("background CacheService", () => {
     const service = new CacheService();
     await service.ensureLoaded();
     await service.put([
-      { key: "v1::google::auto::en::你好", value: "Hello", ttlMs: 60_000 },
+      { key: "v1::google@2::auto::en::你好", value: "Hello", ttlMs: 60_000 },
     ]);
     await service.flush();
     const logKeysBefore = Object.keys(local).filter((key) => key.startsWith(CacheStore.LOG_PREFIX)).length;
     expect(logKeysBefore).toBe(1);
 
     for (let i = 0; i < 5; i += 1) {
-      const got = await service.get(["v1::google::auto::en::你好"]);
-      expect(got.entries["v1::google::auto::en::你好"].hits).toBe(i + 1);
+      const got = await service.get(["v1::google@2::auto::en::你好"]);
+      expect(got.entries["v1::google@2::auto::en::你好"].hits).toBe(i + 1);
     }
     expect(service.pendingLog.size).toBe(0);
     expect(service.dirtyHits.size).toBe(1);
@@ -160,8 +160,8 @@ describe("background CacheService", () => {
     const logKeysAfterFlush = Object.keys(local).filter((key) => key.startsWith(CacheStore.LOG_PREFIX)).length;
     expect(logKeysAfterFlush).toBe(logKeysBefore + 1);
     const reloaded = new CacheService();
-    const again = await reloaded.get(["v1::google::auto::en::你好"]);
-    expect(again.entries["v1::google::auto::en::你好"].hits).toBe(6);
+    const again = await reloaded.get(["v1::google@2::auto::en::你好"]);
+    expect(again.entries["v1::google@2::auto::en::你好"].hits).toBe(6);
   });
 
   it("drops entries with older cache key versions on load", async () => {
@@ -170,18 +170,30 @@ describe("background CacheService", () => {
     local[CacheStore.BASE_KEY] = CacheStore.encodeRows(
       new Map([
         [
-          "v1::google::auto::en::current",
-          { value: "current", updatedAt: 2, expiresAt: 0, hits: 0 },
+          "v1::google@2::auto::en::current",
+          { value: "current", updatedAt: 4, expiresAt: 0, hits: 0 },
         ],
-        ["google::auto::en::old", { value: "old", updatedAt: 1, expiresAt: 0, hits: 0 }],
+        [
+          "v1::deepl::auto::en::unaffected",
+          { value: "unaffected", updatedAt: 3, expiresAt: 0, hits: 0 },
+        ],
+        ["v1::google::auto::en::old", { value: "old", updatedAt: 2, expiresAt: 0, hits: 0 }],
+        ["v1::microsoft::auto::en::old", { value: "old", updatedAt: 1, expiresAt: 0, hits: 0 }],
+        ["google::auto::en::old", { value: "old", updatedAt: 0, expiresAt: 0, hits: 0 }],
       ])
     );
     const service = new CacheService();
     await service.ensureLoaded();
-    expect(service.entries.has("v1::google::auto::en::current")).toBe(true);
+    expect(service.entries.has("v1::google@2::auto::en::current")).toBe(true);
+    expect(service.entries.has("v1::deepl::auto::en::unaffected")).toBe(true);
+    expect(service.entries.has("v1::google::auto::en::old")).toBe(false);
+    expect(service.entries.has("v1::microsoft::auto::en::old")).toBe(false);
     expect(service.entries.has("google::auto::en::old")).toBe(false);
     const rows = JSON.parse(local[CacheStore.BASE_KEY]);
-    expect(rows.map((row) => row[0])).toEqual(["v1::google::auto::en::current"]);
+    expect(rows.map((row) => row[0]).sort()).toEqual([
+      "v1::deepl::auto::en::unaffected",
+      "v1::google@2::auto::en::current",
+    ]);
   });
 
   it("removes expired entries durably and handles language drops, stats, and clear", async () => {
@@ -190,24 +202,24 @@ describe("background CacheService", () => {
     const service = new CacheService();
     await service.ensureLoaded();
     await service.put([
-      { key: "v1::google::auto::en::你好", value: "Hello", ttlMs: 60_000 },
-      { key: "v1::google::auto::fr::你好", value: "Bonjour", ttlMs: 60_000 },
-      { key: "v1::google::auto::en::__BTE_NO_TRANSLATION__", value: "__BTE_NO_TRANSLATION__", ttlMs: 60_000 },
+      { key: "v1::google@2::auto::en::你好", value: "Hello", ttlMs: 60_000 },
+      { key: "v1::google@2::auto::fr::你好", value: "Bonjour", ttlMs: 60_000 },
+      { key: "v1::google@2::auto::en::__BTE_NO_TRANSLATION__", value: "__BTE_NO_TRANSLATION__", ttlMs: 60_000 },
     ]);
     expect(await service.stats()).toMatchObject({ ok: true, count: 2 });
 
     await service.dropLanguages("en");
-    expect(service.entries.has("v1::google::auto::en::你好")).toBe(true);
-    expect(service.entries.has("v1::google::auto::fr::你好")).toBe(false);
-    expect(service.entries.has("v1::google::auto::en::__BTE_NO_TRANSLATION__")).toBe(true);
+    expect(service.entries.has("v1::google@2::auto::en::你好")).toBe(true);
+    expect(service.entries.has("v1::google@2::auto::fr::你好")).toBe(false);
+    expect(service.entries.has("v1::google@2::auto::en::__BTE_NO_TRANSLATION__")).toBe(true);
 
-    service.entries.get("v1::google::auto::en::你好").expiresAt = Date.now() - 1;
-    const got = await service.get(["v1::google::auto::en::你好"]);
-    expect(got.entries["v1::google::auto::en::你好"]).toBeUndefined();
-    expect(service.entries.has("v1::google::auto::en::你好")).toBe(false);
+    service.entries.get("v1::google@2::auto::en::你好").expiresAt = Date.now() - 1;
+    const got = await service.get(["v1::google@2::auto::en::你好"]);
+    expect(got.entries["v1::google@2::auto::en::你好"]).toBeUndefined();
+    expect(service.entries.has("v1::google@2::auto::en::你好")).toBe(false);
     await service.flush();
     expect(local[CacheStore.BASE_KEY]).toBeTruthy();
-    expect(JSON.parse(local[CacheStore.BASE_KEY]).some((row) => row[0] === "v1::google::auto::en::你好")).toBe(false);
+    expect(JSON.parse(local[CacheStore.BASE_KEY]).some((row) => row[0] === "v1::google@2::auto::en::你好")).toBe(false);
 
     await service.clear();
     expect(service.entries.size).toBe(0);
@@ -221,8 +233,8 @@ describe("background CacheService", () => {
     };
     const { CacheService, CacheStore } = loadServices(chrome);
     const seeded = new Map([
-      ["v1::google::auto::en::a", { value: "Hello", updatedAt: 10, expiresAt: 0, hits: 1 }],
-      ["v1::google::auto::en::b", { value: "World", updatedAt: 20, expiresAt: 0, hits: 2 }],
+      ["v1::google@2::auto::en::a", { value: "Hello", updatedAt: 10, expiresAt: 0, hits: 1 }],
+      ["v1::google@2::auto::en::b", { value: "World", updatedAt: 20, expiresAt: 0, hits: 2 }],
     ]);
     local[CacheStore.BASE_KEY] = CacheStore.encodeRows(seeded);
     let pruneCalls = 0;
@@ -259,8 +271,8 @@ describe("background CacheService", () => {
     const service = new CacheService();
     await service.ensureLoaded();
     pruneCalls = 0;
-    const key = "v1::google::auto::en::a";
-    const negativeKey = "v1::google::auto::en::__BTE_NO_TRANSLATION__";
+    const key = "v1::google@2::auto::en::a";
+    const negativeKey = "v1::google@2::auto::en::__BTE_NO_TRANSLATION__";
     await service.put([
       { key, value: "Hello", ttlMs: 60_000 },
       { key: negativeKey, value: "__BTE_NO_TRANSLATION__", ttlMs: 60_000 },
@@ -294,7 +306,7 @@ describe("background CacheService", () => {
     const { CacheService, CacheStore } = loadServices(chrome);
     const service = new CacheService();
     await service.ensureLoaded();
-    const key = "v1::google::auto::en::expired";
+    const key = "v1::google@2::auto::en::expired";
     await service.put([{ key, value: "Old", ttlMs: 60_000 }]);
     await service.flush();
     service.entries.get(key).expiresAt = Date.now() - 1;
@@ -327,7 +339,7 @@ describe("background CacheService", () => {
     const { CacheService, CacheStore } = loadServices(chrome);
     const service = new CacheService();
     await service.ensureLoaded();
-    const key = "v1::google::auto::en::你好";
+    const key = "v1::google@2::auto::en::你好";
     await service.put([{ key, value: "Hello", ttlMs: 60_000 }]);
     await service.flush();
     const logsBefore = Object.keys(local).filter((name) => name.startsWith(CacheStore.LOG_PREFIX));

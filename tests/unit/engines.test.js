@@ -538,6 +538,165 @@ describe("engine scheduling, batching, and rate-limit feedback", () => {
     expect(papago.retryAfterUntil).toBeGreaterThan(Date.now() - 10);
   });
 
+  it("rejects short row-aligned responses and flags unresolved Baidu rows", async () => {
+    const deepl = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ translations: [{ text: "One" }] }),
+    })).DeepLEngine)();
+    await expect(
+      deepl.translate(["一", "二"], { deeplApiKey: "key:fx", targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 502, reason: "malformed-response" });
+
+    const azure = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify([{ translations: [{ text: "One" }] }]),
+    })).AzureEngine)();
+    await expect(
+      azure.translate(["一", "二"], { azureApiKey: "key", targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 502, reason: "malformed-response" });
+
+    const yandex = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ code: 200, text: ["One"] }),
+    })).YandexEngine)();
+    await expect(
+      yandex.translate(["一", "二"], { targetLanguage: "en", sourceLanguage: "zh" })
+    ).rejects.toMatchObject({ status: 502, reason: "malformed-response" });
+
+    const baidu = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ trans_result: [{ src: "你好", dst: "Hello" }] }),
+    })).BaiduEngine)();
+    const result = await baidu.translate(["你好", "世界"], {
+      baiduAppid: "appid",
+      baiduSecret: "secret",
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(Array.from(result)).toEqual(["Hello", null]);
+    expect(result.partialFailure).toBe(true);
+  });
+
+  it("DeepL splits oversized batches on 413 and preserves order", async () => {
+    const engine = new (loadEngines((message) => {
+      const body = new URLSearchParams(message.payload.body);
+      const texts = body.getAll("text");
+      if (texts.length > 1) {
+        return {
+          ok: false,
+          status: 413,
+          text: JSON.stringify({ message: "Request size limit exceeded" }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: JSON.stringify({ translations: [{ text: `T:${texts[0]}` }] }),
+      };
+    }).DeepLEngine)();
+    const result = await engine.translate(["一", "二"], {
+      deeplApiKey: "key:fx",
+      targetLanguage: "en",
+    });
+    expect(result).toEqual(["T:一", "T:二"]);
+    expect(requests).toHaveLength(3);
+    expect(scheduleCalls).toBe(3);
+  });
+
+  it("Google skips separator joins when source text contains the split token", async () => {
+    const engine = new (loadEngines((message) => {
+      const q = decodeURIComponent((message.payload.url.match(/[?&]q=([^&]*)/) || [])[1] || "");
+      return { ok: true, status: 200, text: JSON.stringify([[["T:" + q]]]) };
+    }).GoogleEngine)();
+    const result = await engine.translate(["<<<BTE_SPLIT_TOKEN>>>甲", "乙"], {
+      targetLanguage: "en",
+      sourceLanguage: "auto",
+    });
+    expect(result).toEqual(["T:<<<BTE_SPLIT_TOKEN>>>甲", "T:乙"]);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("Microsoft Edge validates rows and shrinks oversized requests", async () => {
+    const engine = new (loadEngines((message) => {
+      const body = JSON.parse(message.payload.body);
+      if (body.length > 1) {
+        return {
+          ok: false,
+          status: 413,
+          statusText: "Payload Too Large",
+          text: JSON.stringify({ error: { message: "The request is too large." } }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: JSON.stringify([{ translations: [{ text: `E:${body[0].text}` }] }]),
+      };
+    }).MicrosoftEngine)();
+    engine.ensureToken = async () => "token";
+    const result = await engine.translateWithEdgeToken(["一", "二"], {
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(result).toEqual(["E:一", "E:二"]);
+    expect(requests).toHaveLength(3);
+
+    const shortEngine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify([{ translations: [{ text: "One" }] }]),
+    })).MicrosoftEngine)();
+    shortEngine.ensureToken = async () => "token";
+    await expect(
+      shortEngine.translateWithEdgeToken(["一", "二"], { targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 502, reason: "malformed-response" });
+  });
+
+  it("Microsoft Bing avoids separator collisions and recovers through single-item fallback", async () => {
+    const handler = (message) => {
+      if (message.payload.url === "https://www.bing.com/translator") {
+        return {
+          ok: true,
+          status: 200,
+          text: 'IG:"ABC123" params_AbusePreventionHelper = [123,"token"] data-iid="translator.1"',
+        };
+      }
+      const q = new URLSearchParams(message.payload.body).get("text") || "";
+      if (q.includes("\n@@@\n")) {
+        return {
+          ok: true,
+          status: 200,
+          text: JSON.stringify([{ translations: [{ text: "mangled" }] }]),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: JSON.stringify([{ translations: [{ text: `T:${q}` }] }]),
+      };
+    };
+    const collisionEngine = new (loadEngines(handler).MicrosoftEngine)();
+    const collision = await collisionEngine.translate(["甲@@@乙", "丙"], {
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(collision).toEqual(["T:甲@@@乙", "T:丙"]);
+    expect(requests).toHaveLength(3);
+
+    const deepEngine = new (loadEngines(handler).MicrosoftEngine)();
+    const inputs = Array.from({ length: 20 }, (_value, index) => `s${index}`);
+    const deepResult = await deepEngine.translate(inputs, {
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(deepResult).toEqual(inputs.map((input) => `T:${input}`));
+    expect(requests.length).toBeGreaterThan(inputs.length);
+  });
+
   it("TranslationManager batches DeepL by encoded bytes using engine-aware limits", async () => {
     window.BTE = {};
     new Function("window", throttleSource)(window);
@@ -572,5 +731,20 @@ describe("engine scheduling, batching, and rate-limit feedback", () => {
       const bytes = batch.reduce((sum, item) => sum + engine.measureBatchUnit(item.text), 0);
       expect(bytes).toBeLessThanOrEqual(engine.batchLimits().maxChars);
     }
+    const smallEngine = {
+      batchLimits: () => ({ maxItems: 10, maxChars: 10 }),
+      measureBatchUnit: (text) => text.length,
+    };
+    const smallItems = [
+      { key: "0", text: "aaaaaa" },
+      { key: "1", text: "bbbbbb" },
+      { key: "2", text: "cccc" },
+      { key: "3", text: "dddd" },
+    ];
+    const packed = manager.buildBatches(smallItems, smallEngine, {});
+    expect(packed.map((batch) => batch.map((item) => item.key))).toEqual([
+      ["0", "2"],
+      ["1", "3"],
+    ]);
   });
 });

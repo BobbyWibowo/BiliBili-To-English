@@ -163,19 +163,11 @@
         : null;
       const priority = options?.priority;
       const groups = this.buildGroups(texts);
+      const context = { endpoint, key, targetLang, sourceLang };
+      const runGroup = (group) => this.schedule(() => this.translateGroup(group, context), priority);
       return ROOT.runEngineGroups(
         groups,
-        (group) =>
-          this.schedule(
-            () =>
-              this.translateGroup(group, {
-                endpoint,
-                key,
-                targetLang,
-                sourceLang,
-              }),
-            priority
-          ),
+        (group) => ROOT.runGroupWithSizeSplit(group, runGroup),
         this.groupConcurrency || 1
       );
     }
@@ -223,6 +215,12 @@
         }
         if (!Array.isArray(data?.translations)) {
           throw Object.assign(new Error("DeepL returned no translations"), { status: 502 });
+        }
+        if (data.translations.length !== texts.length) {
+          throw Object.assign(new Error("DeepL returned mismatched translations"), {
+            status: 502,
+            reason: "malformed-response",
+          });
         }
         this.noteSuccess();
         this.lastError = null;

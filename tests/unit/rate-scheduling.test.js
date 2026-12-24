@@ -149,4 +149,64 @@ describe("Engine grouping helpers", () => {
       }, 2)
     ).rejects.toThrow("all fail");
   });
+
+  it("packs groups first-fit while restoring original output order", async () => {
+    const ROOT = loadRoot();
+    const groups = ROOT.buildTextGroups(
+      ["aaaaaa", "bbbbbb", "cccc", "dddd"],
+      { maxItems: 10, maxChars: 10 },
+      (text) => text.length
+    );
+    expect(groups).toEqual([
+      ["aaaaaa", "cccc"],
+      ["bbbbbb", "dddd"],
+    ]);
+    const output = await ROOT.runEngineGroups(
+      groups,
+      async (group) => group.map((text) => text.toUpperCase()),
+      2
+    );
+    expect(output).toEqual(["AAAAAA", "BBBBBB", "CCCC", "DDDD"]);
+  });
+
+  it("propagates partial failures from groups that return partial output", async () => {
+    const ROOT = loadRoot();
+    const output = await ROOT.runEngineGroups(
+      [["a"], ["b"]],
+      async (group) => {
+        const values = [group[0].toUpperCase()];
+        if (group[0] === "a") values.partialFailure = true;
+        return values;
+      },
+      2
+    );
+    expect(Array.from(output)).toEqual(["A", "B"]);
+    expect(output.partialFailure).toBe(true);
+  });
+
+  it("splits only groups rejected as too large and preserves order", async () => {
+    const ROOT = loadRoot();
+    expect(ROOT.isBatchTooLargeError({ status: 413, message: "payload" })).toBe(true);
+    expect(ROOT.isBatchTooLargeError({ status: 400, message: "The request is too large." })).toBe(true);
+    expect(ROOT.isBatchTooLargeError({ status: 429, message: "too many requests" })).toBe(false);
+    expect(ROOT.isBatchTooLargeError({ status: 400, message: "invalid token" })).toBe(false);
+
+    const calls = [];
+    const output = await ROOT.runGroupWithSizeSplit([1, 2, 3, 4], async (group) => {
+      calls.push(group.slice());
+      if (group.length > 1) throw Object.assign(new Error("The request is too large."), { status: 400 });
+      return [group[0] * 10];
+    });
+    expect(output).toEqual([10, 20, 30, 40]);
+    expect(calls).toEqual([[1, 2, 3, 4], [1, 2], [1], [2], [3, 4], [3], [4]]);
+
+    const failedCalls = [];
+    await expect(
+      ROOT.runGroupWithSizeSplit([1, 2], async (group) => {
+        failedCalls.push(group.slice());
+        throw Object.assign(new Error("server error"), { status: 500 });
+      })
+    ).rejects.toMatchObject({ status: 500 });
+    expect(failedCalls).toEqual([[1, 2]]);
+  });
 });
