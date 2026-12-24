@@ -1,13 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const command = process.argv[2];
+const keepGeckoId = process.argv.includes("--keep-id");
 if (command !== "build" && command !== "sign") {
-  console.error("Usage: node .firefox-package.mjs <build|sign>");
+  console.error("Usage: node .firefox-package.mjs <build|sign> [--keep-id]");
   process.exit(2);
 }
 
@@ -96,7 +97,7 @@ try {
   const manifestPath = path.join(stagingDir, "manifest.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   if (overrideVersion) manifest.version = overrideVersion;
-  if (command === "build") {
+  if (command === "build" && !keepGeckoId) {
     manifest.browser_specific_settings = manifest.browser_specific_settings || {};
     manifest.browser_specific_settings.gecko = manifest.browser_specific_settings.gecko || {};
     manifest.browser_specific_settings.gecko.id = LOCAL_UNSIGNED_GECKO_ID;
@@ -105,9 +106,9 @@ try {
   const buildLabel = command === "build" ? "local unsigned" : "signed";
   console.log(`Packaging Firefox ${buildLabel} build as ${manifest.browser_specific_settings.gecko.id} version ${manifest.version}`);
 
-  const webExt = path.join(rootDir, "node_modules", "web-ext", "bin", "web-ext.js");
-  const args = [
-    webExt,
+  const localWebExt = path.join(rootDir, "node_modules", "web-ext", "bin", "web-ext.js");
+  const useLocalWebExt = existsSync(localWebExt);
+  const webExtArgs = [
     command,
     "--no-config-discovery",
     "--source-dir",
@@ -116,10 +117,23 @@ try {
     path.join(rootDir, "web-ext-artifacts"),
     "--no-input",
   ];
-  if (command === "build") args.push("--overwrite-dest");
-  if (command === "sign") args.push("--channel", "unlisted");
+  if (command === "build") webExtArgs.push("--overwrite-dest");
+  if (command === "sign") {
+    webExtArgs.push(
+      "--channel",
+      "unlisted",
+      "--timeout",
+      process.env.BTE_SIGN_TIMEOUT || "600000",
+      "--approval-timeout",
+      process.env.BTE_SIGN_APPROVAL_TIMEOUT || "3600000"
+    );
+  }
+  const runner = useLocalWebExt ? process.execPath : process.platform === "win32" ? "npx.cmd" : "npx";
+  const args = useLocalWebExt
+    ? [localWebExt, ...webExtArgs]
+    : ["--yes", "web-ext@10.10.0", ...webExtArgs];
 
-  const result = spawnSync(process.execPath, args, {
+  const result = spawnSync(runner, args, {
     cwd: rootDir,
     env: process.env,
     stdio: "inherit",

@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "firefox:lint": "web-ext lint",
     "firefox:build": "node .firefox-package.mjs build",
+    "firefox:build:release": "node .firefox-package.mjs build --keep-id",
     "chrome:build": "node .chrome-package.mjs build",
     "build:local": "node .firefox-package.mjs build && node .chrome-package.mjs build",
     "firefox:sign": "node --env-file-if-exists=.env.web-ext .firefox-package.mjs sign",
@@ -30,6 +31,6 @@
     "jsdom": "^30.1.3",
     "neostandard": "^0.14.1",
     "vitest": "^5.0.5",
-    "web-ext": "^10.10.0"
+    "web-ext": "10.10.0"
   }
 }

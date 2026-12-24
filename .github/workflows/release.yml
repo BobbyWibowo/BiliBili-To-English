@@ -128,39 +128,12 @@ jobs:
           console.log(`Set manifest version to ${manifest.version}`);
           NODE
 
-      - name: Write web-ext config
-        if: steps.check.outputs.needed == 'true'
-        run: |
-          cat > .web-ext-config.mjs <<'EOF'
-          export default {
-            sourceDir: ".",
-            artifactsDir: "web-ext-artifacts",
-            ignoreFiles: [
-              ".git", ".git/**", ".gitignore", ".gitattributes", ".github", ".github/**",
-              ".kilo", ".kilo/**", ".kilocode", ".kilocode/**",
-              "node_modules", "node_modules/**", "tests", "tests/**",
-              "coverage", "coverage/**", "playwright-report", "playwright-report/**",
-              "test-results", "test-results/**", "web-ext-artifacts", "web-ext-artifacts/**",
-              "unsigned-dist", "unsigned-dist/**", "signed-dist", "signed-dist/**",
-              "release", "release/**", ".web-ext-config.mjs", "web-ext-config.mjs",
-              ".chrome-package.mjs", ".firefox-package.mjs",
-              ".env", ".env.*", ".env.web-ext",
-              ".web-extension-id", "package.json", "package-lock.json",
-              "eslint.config.js", "vitest.config.js", "playwright.config.js",
-              ".eslintcache", "README.md", "README.ru.md", "README.zh-CN.md",
-              "CONTRIBUTING.md"
-            ],
-            build: { overwriteDest: true },
-            sign: { channel: "unlisted" }
-          };
-          EOF
-
-      - name: Build unsigned package
+      - name: Build Firefox unsigned package
         if: steps.check.outputs.needed == 'true'
         run: |
           set -euo pipefail
-          npx --yes web-ext@10.10.0 build --source-dir . --artifacts-dir unsigned-dist --overwrite-dest --no-input
-          ZIP="$(find unsigned-dist -maxdepth 1 -name '*.zip' -print -quit)"
+          npm run firefox:build:release
+          ZIP="$(find web-ext-artifacts -maxdepth 1 -name '*.zip' -print -quit)"
           test -n "$ZIP"
           mkdir -p release
           cp "$ZIP" release/bilibili-to-english-firefox-unsigned.zip
@@ -169,24 +142,9 @@ jobs:
         if: steps.check.outputs.needed == 'true'
         run: |
           set -euo pipefail
-          CHROME_DIR="$(mktemp -d)"
-          cp -a manifest.json background.js main.js popup.html popup.js LICENSE \
-            captions dom languages settings translation icon*.png "$CHROME_DIR"/
-          node - "$CHROME_DIR" <<'NODE'
-          const fs = require("node:fs");
-          const path = require("node:path");
-          const dir = process.argv[2];
-          const manifestPath = path.join(dir, "manifest.json");
-          const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-          delete manifest.browser_specific_settings;
-          if (manifest.background && typeof manifest.background === "object") {
-            delete manifest.background.scripts;
-          }
-          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
-          console.log(`Built Chrome package version ${manifest.version}`);
-          NODE
+          npm run chrome:build
           mkdir -p release
-          (cd "$CHROME_DIR" && zip -qr "$GITHUB_WORKSPACE/release/bilibili-to-english-chrome-unsigned.zip" .)
+          (cd web-ext-artifacts/chrome-local-unsigned && zip -qr "$GITHUB_WORKSPACE/release/bilibili-to-english-chrome-unsigned.zip" .)
           test -s release/bilibili-to-english-chrome-unsigned.zip
 
       - name: Verify signing credentials
@@ -207,10 +165,12 @@ jobs:
         env:
           WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
           WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+          BTE_SIGN_TIMEOUT: "600000"
+          BTE_SIGN_APPROVAL_TIMEOUT: "3600000"
         run: |
           set -euo pipefail
-          npx --yes web-ext@10.10.0 sign --source-dir . --artifacts-dir signed-dist --channel unlisted --no-input --timeout 600000 --approval-timeout 3600000
-          XPI="$(find signed-dist -maxdepth 1 -name '*.xpi' -print -quit)"
+          npm run firefox:sign
+          XPI="$(find web-ext-artifacts -maxdepth 1 -name '*.xpi' -print -quit)"
           test -n "$XPI"
           cp "$XPI" release/bilibili-to-english-firefox.xpi
 
