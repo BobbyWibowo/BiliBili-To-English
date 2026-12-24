@@ -90,7 +90,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let latestVersionTag = "";
   let lastCacheBytes = 0;
   let lastCacheCount = 0;
-  let lastCacheMaxEntries = 10000;
+  let lastCacheMaxEntries = 80000;
   let lastCacheMaxBytes = 10 * 1024 * 1024;
   els.appVersion.textContent = `v${localVersion}`;
 
@@ -940,7 +940,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const stats = response && response.ok ? response : {};
     lastCacheCount = Number.isFinite(stats.count) ? stats.count : 0;
     lastCacheBytes = Number.isFinite(stats.bytes) ? stats.bytes : 0;
-    lastCacheMaxEntries = Number.isFinite(stats.maxEntries) ? stats.maxEntries : 10000;
+    lastCacheMaxEntries = Number.isFinite(stats.maxEntries) ? stats.maxEntries : 80000;
     lastCacheMaxBytes = Number.isFinite(stats.maxBytes) ? stats.maxBytes : 10 * 1024 * 1024;
     renderCacheUsage();
   }

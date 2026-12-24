@@ -32,6 +32,7 @@
   const LEGACY_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const LEGACY_CACHE_MAX_ENTRIES = 2000;
   const LEGACY_CACHE_MAX_BYTES = 4 * 1024 * 1024;
+  const PREVIOUS_CACHE_MAX_ENTRIES = 10000;
 
   const DEFAULT_SETTINGS = {
     enabled: true,
@@ -86,7 +87,7 @@
     cache: {
       enabled: true,
       ttlMs: 365 * 24 * 60 * 60 * 1000,
-      maxEntries: 10000,
+      maxEntries: 80000,
       maxBytes: 10 * 1024 * 1024,
     },
     learn: {
@@ -320,8 +321,11 @@
             legacyCache.ttlMs = LEGACY_CACHE_TTL_MS;
             legacyCacheChanged = true;
           }
-          if (storedCache.maxEntries === LEGACY_CACHE_MAX_ENTRIES) {
-            legacyCache.maxEntries = LEGACY_CACHE_MAX_ENTRIES;
+          if (
+            storedCache.maxEntries === LEGACY_CACHE_MAX_ENTRIES ||
+            storedCache.maxEntries === PREVIOUS_CACHE_MAX_ENTRIES
+          ) {
+            legacyCache.maxEntries = storedCache.maxEntries;
             legacyCacheChanged = true;
           }
           if (storedCache.maxBytes === LEGACY_CACHE_MAX_BYTES) {
@@ -462,7 +466,10 @@
         if (storedCache.ttlMs === LEGACY_CACHE_TTL_MS) {
           merged.cache.ttlMs = DEFAULT_SETTINGS.cache.ttlMs;
         }
-        if (storedCache.maxEntries === LEGACY_CACHE_MAX_ENTRIES) {
+        if (
+          storedCache.maxEntries === LEGACY_CACHE_MAX_ENTRIES ||
+          storedCache.maxEntries === PREVIOUS_CACHE_MAX_ENTRIES
+        ) {
           merged.cache.maxEntries = DEFAULT_SETTINGS.cache.maxEntries;
         }
         if (storedCache.maxBytes === LEGACY_CACHE_MAX_BYTES) {

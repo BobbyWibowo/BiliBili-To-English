@@ -4,12 +4,12 @@
   const SETTINGS_KEY = "bteSettingsV2";
   const NEGATIVE = "__BTE_NO_TRANSLATION__";
   const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
-  const DEFAULT_MAX_ENTRIES = 10000;
+  const DEFAULT_MAX_ENTRIES = 80000;
   const DEFAULT_TTL_MS = 365 * 24 * 60 * 60 * 1000;
   const PERSIST_DEBOUNCE_MS = 500;
   const HIT_PERSIST_DEBOUNCE_MS = 30000;
-  const LOG_ROLL_CHARS = 256 * 1024;
-  const MAX_LOG_KEYS = 8;
+  const LOG_ROLL_CHARS = 512 * 1024;
+  const MAX_LOG_KEYS = 32;
 
   function localArea() {
     try {
@@ -69,9 +69,15 @@
     constructor() {
       this.entries = new Map();
       this.pendingLog = new Map();
+      this.pendingHits = new Map();
       this.dirtyHits = new Set();
       this.bytes = 0;
+      this.statsCount = 0;
+      this.statsBytes = 0;
+      this.logKeys = new Set();
       this.logCount = 0;
+      this.logChars = 0;
+      this.legacyKeyPresent = false;
       this.maxBytes = DEFAULT_MAX_BYTES;
       this.maxEntries = DEFAULT_MAX_ENTRIES;
       this.defaultTtlMs = DEFAULT_TTL_MS;
@@ -112,6 +118,64 @@
       if (removed.length) void this.flush();
     }
 
+    entrySize(key, entry) {
+      const store = ROOT.CacheStore;
+      if (store && typeof store.entrySize === "function") return store.entrySize(key, entry);
+      const bytes = store && typeof store.entryBytes === "function"
+        ? store.entryBytes(key, entry.value, entry)
+        : (String(key).length + String(entry.value || "").length) * 2 + 48;
+      entry.bytes = bytes;
+      return bytes;
+    }
+
+    entrySizeCached(key, entry) {
+      if (Number.isFinite(entry.bytes) && entry.bytes > 0) return entry.bytes;
+      return this.entrySize(key, entry);
+    }
+
+    isCountedEntry(entry) {
+      return !!entry && entry.value != null && entry.value !== NEGATIVE;
+    }
+
+    recomputeAccounting() {
+      let total = 0;
+      let count = 0;
+      let statsBytes = 0;
+      this.entries.forEach((entry, key) => {
+        if (!entry) return;
+        const bytes = this.entrySizeCached(key, entry);
+        total += bytes;
+        if (this.isCountedEntry(entry)) {
+          count += 1;
+          statsBytes += bytes;
+        }
+      });
+      this.bytes = total;
+      this.statsCount = count;
+      this.statsBytes = statsBytes;
+    }
+
+    removeEntry(key) {
+      const entry = this.entries.get(key);
+      if (!entry) return false;
+      const bytes = this.entrySizeCached(key, entry);
+      const counted = this.isCountedEntry(entry);
+      this.entries.delete(key);
+      this.bytes -= bytes;
+      if (counted) {
+        this.statsCount -= 1;
+        this.statsBytes -= bytes;
+      }
+      this.pendingLog.delete(key);
+      this.dirtyHits.delete(key);
+      if (this.pendingHits) this.pendingHits.delete(key);
+      return true;
+    }
+
+    overBudget() {
+      return this.bytes > this.maxBytes || this.entries.size > this.maxEntries;
+    }
+
     async load() {
       await this.refreshSettings();
       const store = ROOT.CacheStore;
@@ -119,7 +183,7 @@
         this.loaded = true;
         return;
       }
-      const { entries, logKeys, legacy } = await store.readAll();
+      const { entries, logKeys, legacy, logChars, bytes, statsCount, statsBytes } = await store.readAll();
       const removed = [];
       if (typeof store.isCurrentCacheKey === "function") {
         for (const key of Array.from(entries.keys())) {
@@ -129,10 +193,27 @@
         }
       }
       this.entries = entries;
-      this.logCount = logKeys.length;
-      this.needsCompaction = legacy || logKeys.length > MAX_LOG_KEYS;
-      this.bytes = store.prune(this.entries, this.maxBytes, this.maxEntries, removed);
-      if (removed.length) this.needsCompaction = true;
+      this.logKeys = new Set(logKeys);
+      this.logCount = this.logKeys.size;
+      this.logChars = logChars || 0;
+      this.legacyKeyPresent = legacy;
+      if (Number.isFinite(bytes) && Number.isFinite(statsCount) && Number.isFinite(statsBytes)) {
+        this.bytes = bytes;
+        this.statsCount = statsCount;
+        this.statsBytes = statsBytes;
+      } else {
+        this.recomputeAccounting();
+      }
+      if (removed.length) this.recomputeAccounting();
+      if (this.overBudget()) {
+        const pruned = this.pruneEntries();
+        for (const key of pruned) removed.push(key);
+      }
+      this.needsCompaction =
+        legacy ||
+        this.logKeys.size >= MAX_LOG_KEYS ||
+        this.logChars > LOG_ROLL_CHARS ||
+        removed.length > 0;
       this.dirty = this.needsCompaction;
       this.loaded = true;
       if (this.dirty) await this.flush();
@@ -142,11 +223,19 @@
       const store = ROOT.CacheStore;
       if (!store) return [];
       const removed = [];
-      this.bytes = store.prune(this.entries, this.maxBytes, this.maxEntries, removed);
+      const details = [];
+      this.bytes = store.prune(this.entries, this.maxBytes, this.maxEntries, removed, this.bytes, details);
       if (removed.length) {
+        for (const detail of details) {
+          if (!detail.negative) {
+            this.statsCount -= 1;
+            this.statsBytes -= detail.bytes;
+          }
+        }
         for (const key of removed) {
           this.pendingLog.delete(key);
           this.dirtyHits.delete(key);
+          this.pendingHits.delete(key);
         }
         this.needsCompaction = true;
         this.dirty = true;
@@ -207,19 +296,36 @@
         this.dirty = false;
         return;
       }
-      if (this.needsCompaction || this.logCount >= MAX_LOG_KEYS) {
+      if (this.needsCompaction || this.logKeys.size >= MAX_LOG_KEYS || this.logChars > LOG_ROLL_CHARS) {
         const removed = [];
-        this.bytes = store.prune(this.entries, this.maxBytes, this.maxEntries, removed);
+        const details = [];
+        this.bytes = store.prune(this.entries, this.maxBytes, this.maxEntries, removed, this.bytes, details);
         if (removed.length) {
-          for (const key of removed) this.pendingLog.delete(key);
+          for (const detail of details) {
+            if (!detail.negative) {
+              this.statsCount -= 1;
+              this.statsBytes -= detail.bytes;
+            }
+          }
+          for (const key of removed) {
+            this.pendingLog.delete(key);
+            this.dirtyHits.delete(key);
+            this.pendingHits.delete(key);
+          }
         }
+        const stale = Array.from(this.logKeys);
+        if (this.legacyKeyPresent) stale.push(store.LEGACY_KEY);
+        this.logKeys.clear();
+        this.logCount = 0;
+        this.logChars = 0;
+        this.legacyKeyPresent = false;
         this.pendingLog.clear();
         this.dirtyHits.clear();
+        this.pendingHits.clear();
         this.clearHitTimer();
-        await store.writeSnapshot(this.entries);
-        this.logCount = 0;
         this.needsCompaction = false;
-        this.dirty = false;
+        await store.writeSnapshot(this.entries, stale);
+        this.dirty = this.pendingLog.size > 0 || this.dirtyHits.size > 0 || this.needsCompaction;
         return;
       }
       if (this.dirtyHits.size) {
@@ -227,22 +333,31 @@
         for (const key of this.dirtyHits) {
           const entry = this.entries.get(key);
           if (!entry || entry.value == null || (entry.expiresAt && entry.expiresAt <= now)) continue;
-          this.pendingLog.set(key, entry);
+          this.pendingHits.set(key, { updatedAt: entry.updatedAt || 0, hits: entry.hits || 0 });
         }
         this.dirtyHits.clear();
         this.clearHitTimer();
       }
-      if (!this.pendingLog.size) {
-        this.dirty = false;
+      if (!this.pendingLog.size && !this.pendingHits.size) {
+        this.dirty = this.needsCompaction;
         return;
       }
-      const text = store.encodeRows(this.pendingLog);
+      const text = store.encodeRows(this.pendingLog, this.pendingHits);
       this.pendingLog.clear();
+      this.pendingHits.clear();
       const key = `${store.LOG_PREFIX}${this.session}-${this.seq++}`;
       await localCall("set", { [key]: text });
-      this.logCount += 1;
-      if (text.length > LOG_ROLL_CHARS || this.logCount >= MAX_LOG_KEYS) this.needsCompaction = true;
-      this.dirty = this.pendingLog.size > 0 || this.needsCompaction;
+      this.logKeys.add(key);
+      this.logCount = this.logKeys.size;
+      this.logChars += text.length;
+      if (
+        text.length > LOG_ROLL_CHARS ||
+        this.logKeys.size >= MAX_LOG_KEYS ||
+        this.logChars > LOG_ROLL_CHARS
+      ) {
+        this.needsCompaction = true;
+      }
+      this.dirty = this.pendingLog.size > 0 || this.dirtyHits.size > 0 || this.needsCompaction;
     }
 
     async get(keys) {
@@ -256,14 +371,22 @@
         const entry = this.entries.get(key);
         if (!entry || entry.value == null || (entry.expiresAt && entry.expiresAt <= now)) {
           if (entry) {
-            this.entries.delete(key);
-            this.pendingLog.delete(key);
+            this.removeEntry(key);
             expired = true;
           }
           continue;
         }
+        const oldBytes = this.entrySizeCached(key, entry);
+        const oldUpdatedAt = entry.updatedAt || 0;
+        const oldHits = entry.hits || 0;
         entry.updatedAt = now;
-        entry.hits = (entry.hits || 0) + 1;
+        entry.hits = oldHits + 1;
+        const delta =
+          (String(now).length - String(oldUpdatedAt).length) +
+          (String(entry.hits).length - String(oldHits).length);
+        entry.bytes = oldBytes + delta;
+        this.bytes += delta;
+        if (this.isCountedEntry(entry)) this.statsBytes += delta;
         this.dirtyHits.add(key);
         out[key] = {
           value: entry.value,
@@ -275,9 +398,10 @@
       if (expired) {
         this.needsCompaction = true;
         this.dirty = true;
+        this.schedulePersist();
+      } else if (this.dirtyHits.size) {
+        this.scheduleHitPersist();
       }
-      if (this.needsCompaction) await this.flush();
-      else if (this.dirtyHits.size) this.scheduleHitPersist();
       return { ok: true, entries: out };
     }
 
@@ -290,22 +414,33 @@
         const ttlMs =
           Number.isFinite(item.ttlMs) && item.ttlMs > 0 ? Math.floor(item.ttlMs) : this.defaultTtlMs;
         const existing = this.entries.get(item.key);
+        const oldBytes = existing ? this.entrySizeCached(item.key, existing) : 0;
+        if (existing && this.isCountedEntry(existing)) {
+          this.statsCount -= 1;
+          this.statsBytes -= oldBytes;
+        }
         const entry = {
           value: item.value,
           updatedAt: now,
           expiresAt: now + ttlMs,
           hits: (existing && existing.hits) || 0,
         };
+        const newBytes = this.entrySize(item.key, entry);
+        this.bytes += newBytes - oldBytes;
+        if (this.isCountedEntry(entry)) {
+          this.statsCount += 1;
+          this.statsBytes += newBytes;
+        }
         this.entries.set(item.key, entry);
         this.pendingLog.set(item.key, entry);
         this.dirtyHits.delete(item.key);
+        if (this.pendingHits) this.pendingHits.delete(item.key);
         changed = true;
       }
       if (!changed) return { ok: true };
       this.dirty = true;
-      const removed = this.pruneEntries();
-      if (removed.length) await this.flush();
-      else this.schedulePersist();
+      if (this.overBudget()) this.pruneEntries();
+      this.schedulePersist();
       return { ok: true };
     }
 
@@ -319,9 +454,7 @@
         const parsed =
           store && typeof store.parseCacheKey === "function" ? store.parseCacheKey(key) : null;
         if (parsed && parsed.targetLanguage === target) continue;
-        this.entries.delete(key);
-        this.pendingLog.delete(key);
-        this.dirtyHits.delete(key);
+        this.removeEntry(key);
         removed += 1;
       }
       if (removed) {
@@ -351,9 +484,15 @@
       this.clearHitTimer();
       this.entries.clear();
       this.pendingLog.clear();
+      this.pendingHits.clear();
       this.dirtyHits.clear();
       this.bytes = 0;
+      this.statsCount = 0;
+      this.statsBytes = 0;
+      this.logKeys.clear();
       this.logCount = 0;
+      this.logChars = 0;
+      this.legacyKeyPresent = false;
       this.dirty = false;
       this.needsCompaction = false;
       if (ROOT.CacheStore) await ROOT.CacheStore.removeAll();
@@ -362,20 +501,10 @@
 
     async stats() {
       await this.ensureLoaded();
-      const now = Date.now();
-      let count = 0;
-      let bytes = 0;
-      const store = ROOT.CacheStore;
-      this.entries.forEach((entry, key) => {
-        if (!entry || entry.value == null || entry.value === NEGATIVE) return;
-        if (entry.expiresAt && entry.expiresAt <= now) return;
-        count += 1;
-        bytes += store ? store.entryBytes(key, entry.value, entry) : 0;
-      });
       return {
         ok: true,
-        count,
-        bytes,
+        count: this.statsCount,
+        bytes: this.statsBytes,
         maxEntries: this.maxEntries,
         maxBytes: this.maxBytes,
       };
