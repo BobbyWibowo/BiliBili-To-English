@@ -1,11 +1,11 @@
-# <img src="https://raw.githubusercontent.com/LazyScar/BiliBili-To-English/refs/heads/main/icon128.png" height="50"> BiliBili To English
+# <img src="https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/refs/heads/main/icon128.png" height="50"> BiliBili To English
 
 在 B 站页面上直接显示英文（或其他语言）翻译，实时生效。
 
-[![GitHub release](https://img.shields.io/github/v/release/LazyScar/BiliBili-To-English?label=最新版本&sort=semver)](https://github.com/LazyScar/BiliBili-To-English/releases)
-[![GitHub release date](https://img.shields.io/github/release-date/LazyScar/BiliBili-To-English)](https://github.com/LazyScar/BiliBili-To-English/releases/latest)
-[![GitHub issues](https://img.shields.io/github/issues/LazyScar/BiliBili-To-English?color=red)](https://github.com/LazyScar/BiliBili-To-English/issues)
-[![GitHub license](https://img.shields.io/github/license/LazyScar/BiliBili-To-English?color=lightgrey)](https://github.com/LazyScar/BiliBili-To-English/blob/main/LICENSE)
+[![Fork signed build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2FBobbyWibowo%2FBiliBili-To-English%2Freleases%2Fdownload%2Ffirefox-build%2Fupdates.json&query=%24.addons%5B%27bilibili-to-english-fork%40bobbywibowo.dev%27%5D.updates%5B0%5D.version&label=%E5%B7%B2%E7%AD%BE%E5%90%8D%E7%89%88%E6%9C%AC)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
+[![GitHub release date](https://img.shields.io/github/release-date/BobbyWibowo/BiliBili-To-English)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
+[![GitHub issues](https://img.shields.io/github/issues/BobbyWibowo/BiliBili-To-English?color=red)](https://github.com/BobbyWibowo/BiliBili-To-English/issues)
+[![GitHub license](https://img.shields.io/github/license/BobbyWibowo/BiliBili-To-English?color=lightgrey)](https://github.com/BobbyWibowo/BiliBili-To-English/blob/main/LICENSE)
 
 <p align="left">
 🇨🇳 简体中文 | 🇷🇺 <a href="./README.ru.md">Русский</a> | 🇺🇸 <a href="./README.md">English</a>
@@ -38,20 +38,11 @@
 
 浏览器扩展，实时翻译 B 站的界面、评论、标题和字幕。支持 **Chrome、Firefox、Brave、Opera、Edge** 等。装好、选个语言，浏览时自动显示翻译。
 
-<p align="center">
-  <a href="https://addons.mozilla.org/firefox/addon/bilibili-to-english/">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/firefox-addons.png" height="60">
-  </a>
-  <a href="https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/chrome-web-store.png" height="60">
-  </a>
-</p>
-
 ## 安装
 
-### 浏览器商店
-- **Firefox** – [Mozilla Add‑ons](https://addons.mozilla.org/firefox/addon/bilibili-to-english/)
-- **Chrome** – [Chrome 网上应用店](https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab)
+### 本分支滚动发布
+
+本分支在[滚动发布页](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)提供 Chrome 与 Firefox 未签名包，以及已签名的 Firefox XPI。这些构建仅属于本分支，并非上游浏览器商店版本。
 
 ### 手动安装
 
@@ -66,7 +57,7 @@
 2. 打开 Firefox，在地址栏输入 `about:debugging#/runtime/this-firefox`。
 3. 点击临时载入附加组件…。
 4. 选择解压文件夹内的任意文件（如 manifest.json）。
-5. 扩展在 Firefox 重启前有效。如需永久安装，请使用 Mozilla Add‑ons 版本。
+5. 扩展在 Firefox 重启前有效。如需永久安装，请使用[本分支滚动发布](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)中的已签名 Firefox 版本。
 
 ---
 
@@ -142,8 +133,8 @@ Google 在翻译过多内容时有时会暂时限制访问。请在服务列表�
 
 ## 贡献者
 
-<a href="https://github.com/LazyScar/BiliBili-To-English/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=LazyScar/BiliBili-To-English" />
+<a href="https://github.com/BobbyWibowo/BiliBili-To-English/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=BobbyWibowo/BiliBili-To-English" />
 </a>
 
 ## 致谢

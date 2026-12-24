@@ -1,11 +1,11 @@
-# <img src="https://raw.githubusercontent.com/LazyScar/BiliBili-To-English/refs/heads/main/icon128.png" height="50"> BiliBili To English
+# <img src="https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/refs/heads/main/icon128.png" height="50"> BiliBili To English
 
 Переводите BiliBili на русский (или другой язык) прямо на странице, в реальном времени.
 
-[![GitHub release](https://img.shields.io/github/v/release/LazyScar/BiliBili-To-English?label=latest&sort=semver)](https://github.com/LazyScar/BiliBili-To-English/releases)
-[![GitHub release date](https://img.shields.io/github/release-date/LazyScar/BiliBili-To-English)](https://github.com/LazyScar/BiliBili-To-English/releases/latest)
-[![GitHub issues](https://img.shields.io/github/issues/LazyScar/BiliBili-To-English?color=red)](https://github.com/LazyScar/BiliBili-To-English/issues)
-[![GitHub license](https://img.shields.io/github/license/LazyScar/BiliBili-To-English?color=lightgrey)](https://github.com/LazyScar/BiliBili-To-English/blob/main/LICENSE)
+[![Fork signed build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2FBobbyWibowo%2FBiliBili-To-English%2Freleases%2Fdownload%2Ffirefox-build%2Fupdates.json&query=%24.addons%5B%27bilibili-to-english-fork%40bobbywibowo.dev%27%5D.updates%5B0%5D.version&label=%D0%BF%D0%BE%D0%B4%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%BD%D0%B0%D1%8F%20%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B0)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
+[![GitHub release date](https://img.shields.io/github/release-date/BobbyWibowo/BiliBili-To-English)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
+[![GitHub issues](https://img.shields.io/github/issues/BobbyWibowo/BiliBili-To-English?color=red)](https://github.com/BobbyWibowo/BiliBili-To-English/issues)
+[![GitHub license](https://img.shields.io/github/license/BobbyWibowo/BiliBili-To-English?color=lightgrey)](https://github.com/BobbyWibowo/BiliBili-To-English/blob/main/LICENSE)
 
 <p align="left">
 🇨🇳 <a href="./README.zh-CN.md">简体中文</a> | 🇷🇺 Русский | 🇺🇸 <a href="./README.md">English</a>
@@ -38,20 +38,11 @@
 
 Расширение для браузера, переводящее интерфейс, комментарии, названия видео и субтитры BiliBili. Работает в **Chrome, Firefox, Brave, Opera, Edge** и других браузерах на базе Chromium. Установите, выберите язык — переводы появятся автоматически.
 
-<p align="center">
-  <a href="https://addons.mozilla.org/firefox/addon/bilibili-to-english/">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/firefox-addons.png" height="60">
-  </a>
-  <a href="https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/chrome-web-store.png" height="60">
-  </a>
-</p>
-
 ## Установка
 
-### Магазины браузеров
-- **Firefox** – [Mozilla Add‑ons](https://addons.mozilla.org/firefox/addon/bilibili-to-english/)
-- **Chrome** – [Chrome Web Store](https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab)
+### Скользящий релиз этого форка
+
+Этот форк публикует неподписанные пакеты Chrome и Firefox, а также подписанный XPI для Firefox на [странице скользящего релиза](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build). Эти сборки относятся только к этому форку и не являются версиями из магазинов исходного проекта.
 
 ### Ручная установка
 
@@ -66,7 +57,7 @@
 2. Откройте Firefox и перейдите на `about:debugging#/runtime/this-firefox`.
 3. Нажмите Загрузить временное дополнение….
 4. Выберите любой файл внутри распакованной папки (например, manifest.json).
-5. Расширение останется активным до перезапуска Firefox. Для постоянной установки используйте версию из Mozilla Add‑ons.
+5. Расширение останется активным до перезапуска Firefox. Для постоянной установки используйте подписанную сборку Firefox из [скользящего релиза этого форка](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build).
 
 ---
 
@@ -140,8 +131,8 @@ Google иногда временно блокирует запросы при с
 
 ## Участники
 
-<a href="https://github.com/LazyScar/BiliBili-To-English/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=LazyScar/BiliBili-To-English" />
+<a href="https://github.com/BobbyWibowo/BiliBili-To-English/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=BobbyWibowo/BiliBili-To-English" />
 </a>
 
 ## Благодарности
