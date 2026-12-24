@@ -1,0 +1,35 @@
+{
+  "name": "bilibili-to-english-local-tooling",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:built": "node tests/helpers/run-built-e2e.mjs",
+    "test:e2e:live": "node tests/helpers/run-live-e2e.mjs",
+    "lint": "eslint .",
+    "firefox:lint": "web-ext lint",
+    "firefox:build": "node .firefox-package.mjs build",
+    "chrome:build": "node .chrome-package.mjs build",
+    "build:local": "node .firefox-package.mjs build && node .chrome-package.mjs build",
+    "firefox:sign": "node --env-file-if-exists=.env.web-ext .firefox-package.mjs sign",
+    "firefox:run": "web-ext run"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@vitest/coverage-v8": "^5.0.5",
+    "eslint": "^10.14.0",
+    "globals": "^17.13.0",
+    "jsdom": "^30.1.3",
+    "neostandard": "^0.14.1",
+    "vitest": "^5.0.5",
+    "web-ext": "^10.10.0"
+  }
+}

@@ -16,7 +16,6 @@ on:
       - "translation/**"
       - "icon*.png"
       - "LICENSE"
-      - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
       force:
@@ -137,12 +136,15 @@ jobs:
             sourceDir: ".",
             artifactsDir: "web-ext-artifacts",
             ignoreFiles: [
-              ".git", ".git/**", ".github", ".github/**", ".kilo", ".kilo/**",
+              ".git", ".git/**", ".gitignore", ".gitattributes", ".github", ".github/**",
+              ".kilo", ".kilo/**", ".kilocode", ".kilocode/**",
               "node_modules", "node_modules/**", "tests", "tests/**",
               "coverage", "coverage/**", "playwright-report", "playwright-report/**",
               "test-results", "test-results/**", "web-ext-artifacts", "web-ext-artifacts/**",
               "unsigned-dist", "unsigned-dist/**", "signed-dist", "signed-dist/**",
               "release", "release/**", ".web-ext-config.mjs", "web-ext-config.mjs",
+              ".chrome-package.mjs", ".firefox-package.mjs",
+              ".env", ".env.*", ".env.web-ext",
               ".web-extension-id", "package.json", "package-lock.json",
               "eslint.config.js", "vitest.config.js", "playwright.config.js",
               ".eslintcache", "README.md", "README.ru.md", "README.zh-CN.md",

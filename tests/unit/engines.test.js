@@ -1,0 +1,503 @@
+import { webcrypto } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const throttleSource = readFileSync(resolve(process.cwd(), "translation/engines/throttle.js"), "utf8");
+const engineFiles = [
+  "google.js",
+  "deepl.js",
+  "microsoft.js",
+  "azure.js",
+  "baidu.js",
+  "youdao.js",
+  "papago.js",
+  "yandex.js",
+];
+const engineSources = Object.fromEntries(
+  engineFiles.map((file) => [
+    file.replace(".js", ""),
+    readFileSync(resolve(process.cwd(), "translation/engines", file), "utf8"),
+  ])
+);
+
+let previousChrome;
+let previousFetch;
+let requests;
+let scheduleCalls;
+
+function loadEngines(handler) {
+  window.BTE = {};
+  new Function("window", throttleSource)(window);
+  window.BTE.isExtensionAlive = () => true;
+  scheduleCalls = 0;
+  window.BTE.RateGovernor.schedule = (_engine, task) => {
+    scheduleCalls += 1;
+    return Promise.resolve().then(task);
+  };
+  for (const source of Object.values(engineSources)) {
+    new Function("window", source)(window);
+  }
+  requests = [];
+  const chrome = {
+    runtime: {
+      id: "ext-id",
+      lastError: null,
+      sendMessage(message, callback) {
+        requests.push(message);
+        callback(handler(message));
+      },
+    },
+  };
+  globalThis.chrome = chrome;
+  return window.BTE;
+}
+
+beforeEach(() => {
+  previousChrome = globalThis.chrome;
+  previousFetch = globalThis.fetch;
+  if (!globalThis.crypto?.subtle) {
+    Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
+  }
+  globalThis.fetch = vi.fn().mockRejectedValue(new Error("CORS blocked"));
+});
+
+afterEach(() => {
+  if (previousChrome === undefined) delete globalThis.chrome;
+  else globalThis.chrome = previousChrome;
+  if (previousFetch === undefined) delete globalThis.fetch;
+  else globalThis.fetch = previousFetch;
+  delete window.BTE;
+});
+
+describe("translation engine adapters", () => {
+  it("Google batches texts with the split token and parses the response", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify([[["Hello\n<<<BTE_SPLIT_TOKEN>>>\nWorld"]]]),
+    })).GoogleEngine)();
+
+    const result = await engine.translate(["你好", "世界"], {
+      targetLanguage: "en",
+      sourceLanguage: "auto",
+    });
+    expect(result).toEqual(["Hello", "World"]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].payload).toMatchObject({
+      method: "GET",
+      credentials: "omit",
+    });
+    expect(requests[0].payload.url).toContain("translate.googleapis.com/translate_a/single");
+    expect(decodeURIComponent(requests[0].payload.url)).toContain("<<<BTE_SPLIT_TOKEN>>>");
+  });
+
+  it("Google uses POST for oversized single-line requests", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify([[["Hello"]]]),
+    })).GoogleEngine)();
+    const result = await engine.translate(["你".repeat(1000)], { targetLanguage: "en" });
+    expect(result).toEqual(["Hello"]);
+    expect(requests[0].payload.method).toBe("POST");
+    expect(requests[0].payload.body).toContain("q=");
+  });
+
+  it("DeepL selects the free endpoint for :fx keys and sends auth/form data", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ translations: [{ text: "Hello" }] }),
+    })).DeepLEngine)();
+
+    const result = await engine.translate(["你好"], {
+      deeplApiKey: "key:fx",
+      endpointMode: "auto",
+      targetLanguage: "en",
+      sourceLanguage: "zh-CN",
+    });
+    expect(result).toEqual(["Hello"]);
+    const request = requests[0].payload;
+    expect(request.url).toBe("https://api-free.deepl.com/v2/translate");
+    expect(request.method).toBe("POST");
+    expect(request.headers.Authorization).toBe("DeepL-Auth-Key key:fx");
+    const body = new URLSearchParams(request.body);
+    expect(body.get("target_lang")).toBe("EN");
+    expect(body.get("source_lang")).toBe("ZH");
+    expect(body.get("text")).toBe("你好");
+
+    const missing = await engine.translate(["你好"], { deeplApiKey: "" });
+    expect(missing).toEqual([null]);
+    expect(engine.lastError).toBe("missing-key");
+  });
+
+  it("Azure sends a v3 request with API key/region and parses translations", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify([{ translations: [{ text: "Hello" }] }]),
+    })).AzureEngine)();
+
+    const result = await engine.translate(["你好"], {
+      azureApiKey: "key",
+      azureRegion: "eastus",
+      targetLanguage: "en",
+      sourceLanguage: "zh-CN",
+    });
+    expect(result).toEqual(["Hello"]);
+    const request = requests[0].payload;
+    expect(request.url).toContain("api.cognitive.microsofttranslator.com/translate");
+    expect(request.url).toContain("api-version=3.0");
+    expect(request.url).toContain("from=zh-Hans");
+    expect(request.headers["Ocp-Apim-Subscription-Key"]).toBe("key");
+    expect(request.headers["Ocp-Apim-Subscription-Region"]).toBe("eastus");
+    expect(JSON.parse(request.body)).toEqual([{ text: "你好" }]);
+  });
+
+  it("Baidu signs the form request and parses trans_result", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ trans_result: [{ src: "你好", dst: "Hello" }] }),
+    })).BaiduEngine)();
+
+    const result = await engine.translate(["你好"], {
+      baiduAppid: "appid",
+      baiduSecret: "secret",
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(result).toEqual(["Hello"]);
+    const body = new URLSearchParams(requests[0].payload.body);
+    expect(requests[0].payload.url).toBe("https://fanyi-api.baidu.com/api/trans/vip/translate");
+    expect(body.get("appid")).toBe("appid");
+    expect(body.get("from")).toBe("zh");
+    expect(body.get("to")).toBe("en");
+    expect(body.get("sign")).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it("Yandex sends the expected query/body and parses text[]", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ code: 200, text: ["Hello"] }),
+    })).YandexEngine)();
+
+    const result = await engine.translate(["你好"], {
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(result).toEqual(["Hello"]);
+    const request = requests[0].payload;
+    expect(request.url).toContain("translate.yandex.net/api/v1/tr.json/translate");
+    expect(request.url).toContain("lang=zh-en");
+    expect(request.method).toBe("POST");
+    expect(new URLSearchParams(request.body).get("text")).toBe("你好");
+  });
+
+  it("Papago sends API key headers and parses message.result.translatedText", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ message: { result: { translatedText: "Hello" } } }),
+    })).PapagoEngine)();
+
+    const result = await engine.translate(["你好"], {
+      papagoClientId: "client-id",
+      papagoClientSecret: "client-secret",
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(result).toEqual(["Hello"]);
+    const request = requests[0].payload;
+    expect(request.url).toBe("https://naveropenapi.apigw.ntruss.com/nmt/v1/translation");
+    expect(request.headers["X-NCP-APIGW-API-KEY-ID"]).toBe("client-id");
+    expect(request.headers["X-NCP-APIGW-API-KEY"]).toBe("client-secret");
+    const body = new URLSearchParams(request.body);
+    expect(body.get("source")).toBe("zh-CN");
+    expect(body.get("target")).toBe("en");
+  });
+
+  it("Youdao signs v3 requests and parses translation[]", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ errorCode: "0", translation: ["Hello"] }),
+    })).YoudaoEngine)();
+
+    const result = await engine.translate(["你好"], {
+      youdaoAppKey: "app-key",
+      youdaoAppSecret: "app-secret",
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(result).toEqual(["Hello"]);
+    const request = requests[0].payload;
+    expect(request.url).toBe("https://openapi.youdao.com/api");
+    expect(request.headers["Content-Type"]).toBe("application/x-www-form-urlencoded");
+    const body = new URLSearchParams(request.body);
+    expect(body.get("signType")).toBe("v3");
+    expect(body.get("from")).toBe("zh-CHS");
+    expect(body.get("to")).toBe("en");
+    expect(body.get("sign")).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("engine scheduling, batching, and rate-limit feedback", () => {
+  it("Google schedules every recursive split request", async () => {
+    let call = 0;
+    const engine = new (loadEngines((message) => {
+      call += 1;
+      const q = decodeURIComponent((message.payload.url.match(/[?&]q=([^&]*)/) || [])[1] || message.payload.body || "");
+      if (call === 1) {
+        return { ok: true, status: 200, text: JSON.stringify([[["mangled output"]]]) };
+      }
+      if (q.includes("你好")) return { ok: true, status: 200, text: JSON.stringify([[["Hello"]]]) };
+      return { ok: true, status: 200, text: JSON.stringify([[["World"]]]) };
+    }).GoogleEngine)();
+    const result = await engine.translate(["你好", "世界"], { targetLanguage: "en", sourceLanguage: "auto" });
+    expect(result).toEqual(["Hello", "World"]);
+    expect(requests).toHaveLength(3);
+    expect(scheduleCalls).toBe(3);
+  });
+
+  it("DeepL batches by encoded form bytes and applies 429/456 feedback", async () => {
+    const engine = new (loadEngines((message) => {
+      if (state.status === 429) {
+        return { ok: false, status: 429, retryAfter: "2", text: JSON.stringify({ message: "Too many requests" }) };
+      }
+      return { ok: false, status: 456, text: JSON.stringify({ message: "Quota exceeded" }) };
+    }).DeepLEngine)();
+    const state = { status: 429 };
+    const groups = engine.buildGroups([
+      "你".repeat(4000),
+      "你".repeat(4000),
+      "你".repeat(4000),
+      "你".repeat(4000),
+    ]);
+    expect(groups.length).toBeGreaterThan(1);
+    for (const group of groups) {
+      const bytes = group.reduce((sum, text) => sum + engine.measureBatchUnit(text), 0);
+      expect(bytes).toBeLessThanOrEqual(engine.batchLimits().maxChars);
+    }
+    const before = Date.now();
+    await expect(
+      engine.translate(["你好"], { deeplApiKey: "key:fx", targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 429 });
+    expect(engine.consecutiveFailures).toBeGreaterThan(0);
+    expect(engine.minIntervalMs).toBeGreaterThan(engine.baseIntervalMs);
+    expect(engine.retryAfterUntil).toBeGreaterThanOrEqual(before + 1900);
+
+    state.status = 456;
+    await expect(
+      engine.translate(["你好"], { deeplApiKey: "key:fx", targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 456, reason: "quota-exceeded" });
+    expect(engine.quotaCooldownUntil).toBeGreaterThan(Date.now());
+    const count = requests.length;
+    await expect(
+      engine.translate(["你好"], { deeplApiKey: "key:fx", targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 456, reason: "quota-exceeded" });
+    expect(requests).toHaveLength(count);
+  });
+
+  it("Azure supports optional region/Chinese target mapping and never falls back to web", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: false,
+      status: 429,
+      retryAfter: "1",
+      text: JSON.stringify({ error: { message: "Too many" } }),
+    })).AzureEngine)();
+    await expect(
+      engine.translate(["你好"], {
+        azureApiKey: "key",
+        targetLanguage: "zh-TW",
+        sourceLanguage: "auto",
+      })
+    ).rejects.toMatchObject({ status: 429, reason: "rate-limited" });
+    expect(requests).toHaveLength(1);
+    const request = requests[0].payload;
+    expect(request.url).toContain("to=zh-Hant");
+    expect(request.url).not.toContain("from=");
+    expect(request.headers["Ocp-Apim-Subscription-Key"]).toBe("key");
+    expect(request.headers["Ocp-Apim-Subscription-Region"]).toBeUndefined();
+    expect(JSON.parse(request.body)).toEqual([{ text: "你好" }]);
+    expect(requests.every((item) => item.payload.url.includes("api.cognitive.microsofttranslator.com"))).toBe(true);
+    expect(engine.minIntervalMs).toBeGreaterThan(engine.baseIntervalMs);
+    expect(engine.retryAfterUntil).toBeGreaterThan(Date.now() - 10);
+    expect(scheduleCalls).toBe(requests.length);
+  });
+
+  it("Azure batches up to its documented limits with safety margin", () => {
+    const engine = new (loadEngines(() => ({ ok: true, status: 200, text: "[]" })).AzureEngine)();
+    const groups = engine.buildGroups(new Array(1001).fill("x"));
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toHaveLength(1000);
+    expect(engine.batchLimits()).toEqual({ maxItems: 1000, maxChars: 45000 });
+    const large = engine.buildGroups(["x".repeat(30000), "x".repeat(20000)]);
+    expect(large).toHaveLength(2);
+  });
+
+  it("Microsoft Web schedules auth and translation requests and ignores legacy Azure options", async () => {
+    const engine = new (loadEngines((message) => {
+      if (message.payload.url === "https://www.bing.com/translator") {
+        return {
+          ok: true,
+          status: 200,
+          text: 'IG:"ABC123" params_AbusePreventionHelper = [123,"token"] data-iid="translator.1"',
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: JSON.stringify([{ translations: [{ text: "Hello" }] }]),
+      };
+    }).MicrosoftEngine)();
+    const result = await engine.translate(["你好"], {
+      microsoftApiKey: "legacy-key",
+      microsoftRegion: "eastus",
+      microsoftUseAzure: true,
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(result).toEqual(["Hello"]);
+    expect(requests).toHaveLength(2);
+    expect(scheduleCalls).toBe(2);
+    expect(requests[0].payload.url).toBe("https://www.bing.com/translator");
+    expect(requests[1].payload.url).toContain("www.bing.com/ttranslatev3");
+    expect(requests.every((item) => !item.payload.url.includes("api.cognitive.microsofttranslator.com"))).toBe(true);
+  });
+
+  it("Yandex schedules UCID retry as a second request and cools down only transient failures", async () => {
+    let call = 0;
+    const retryEngine = new (loadEngines(() => {
+      call += 1;
+      if (call === 1) return { ok: false, status: 403, text: JSON.stringify({ code: 401 }) };
+      return { ok: true, status: 200, text: JSON.stringify({ code: 200, text: ["Hello"] }) };
+    }).YandexEngine)();
+    const result = await retryEngine.translate(["你好"], { targetLanguage: "en", sourceLanguage: "zh" });
+    expect(result).toEqual(["Hello"]);
+    expect(requests).toHaveLength(2);
+    expect(scheduleCalls).toBe(2);
+    expect(retryEngine.cooldownUntil).toBe(0);
+
+    const failureEngine = new (loadEngines(() => ({
+      ok: false,
+      status: 400,
+      text: JSON.stringify({ code: 400 }),
+    })).YandexEngine)();
+    await expect(
+      failureEngine.translate(["你好"], { targetLanguage: "en", sourceLanguage: "zh" })
+    ).rejects.toBeTruthy();
+    expect(failureEngine.cooldownUntil).toBe(0);
+  });
+
+  it("Baidu applies plan-specific rate and batching profiles and separates quota errors", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ trans_result: [{ src: "你好", dst: "Hello" }] }),
+    })).BaiduEngine)();
+    expect(engine.batchLimits({ baiduPlan: "standard" })).toEqual({ maxItems: 20, maxChars: 1000 });
+    expect(engine.batchLimits({ baiduPlan: "advanced" })).toEqual({ maxItems: 20, maxChars: 6000 });
+    expect(engine.batchLimits({ baiduPlan: "enterprise" })).toEqual({ maxItems: 20, maxChars: 6000 });
+    await engine.translate(["你好"], {
+      baiduAppid: "appid",
+      baiduSecret: "secret",
+      baiduPlan: "advanced",
+      targetLanguage: "en",
+      sourceLanguage: "zh",
+    });
+    expect(engine.activePlan).toBe("advanced");
+    expect(engine.baseIntervalMs).toBe(120);
+    expect(engine.baseMaxConcurrent).toBe(2);
+
+    const quotaEngine = new (loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ error_code: "54004", error_msg: "Balance insufficient" }),
+    })).BaiduEngine)();
+    await expect(
+      quotaEngine.translate(["你好"], {
+        baiduAppid: "appid",
+        baiduSecret: "secret",
+        baiduPlan: "standard",
+        targetLanguage: "en",
+        sourceLanguage: "zh",
+      })
+    ).rejects.toMatchObject({ reason: "quota-exceeded" });
+    expect(quotaEngine.consecutiveFailures).toBe(0);
+  });
+
+  it("Youdao and Papago surface rate-limit feedback with Retry-After", async () => {
+    const youdao = new (loadEngines(() => ({
+      ok: false,
+      status: 429,
+      retryAfter: "1",
+      text: JSON.stringify({ errorCode: "411" }),
+    })).YoudaoEngine)();
+    await expect(
+      youdao.translate(["你好"], {
+        youdaoAppKey: "key",
+        youdaoAppSecret: "secret",
+        targetLanguage: "en",
+        sourceLanguage: "zh",
+      })
+    ).rejects.toMatchObject({ status: 429, reason: "rate-limited" });
+    expect(youdao.consecutiveFailures).toBeGreaterThan(0);
+    expect(youdao.retryAfterUntil).toBeGreaterThan(Date.now() - 10);
+
+    const papago = new (loadEngines(() => ({
+      ok: false,
+      status: 429,
+      retryAfter: "1",
+      text: JSON.stringify({ error: { errorCode: "429" } }),
+    })).PapagoEngine)();
+    await expect(
+      papago.translate(["你好"], {
+        papagoClientId: "id",
+        papagoClientSecret: "secret",
+        targetLanguage: "en",
+        sourceLanguage: "zh",
+      })
+    ).rejects.toMatchObject({ status: 429, reason: "rate-limited" });
+    expect(papago.consecutiveFailures).toBeGreaterThan(0);
+    expect(papago.retryAfterUntil).toBeGreaterThan(Date.now() - 10);
+  });
+
+  it("TranslationManager batches DeepL by encoded bytes using engine-aware limits", async () => {
+    window.BTE = {};
+    new Function("window", throttleSource)(window);
+    for (const source of Object.values(engineSources)) new Function("window", source)(window);
+    new Function(
+      "window",
+      readFileSync(resolve(process.cwd(), "translation/TranslationManager.js"), "utf8")
+    )(window);
+    const settings = {
+      enabled: true,
+      targetLanguage: "en",
+      serviceOrder: ["deepl", "google"],
+      enabledServices: ["deepl", "google"],
+      deepl: { apiKey: "key:fx", endpointMode: "auto" },
+      azure: { apiKey: "", region: "" },
+      baidu: { appid: "", secret: "", plan: "standard" },
+      youdao: { appKey: "", appSecret: "" },
+      papago: { clientId: "", clientSecret: "" },
+      optimizeUsage: false,
+      learn: { properNouns: false, hoyoverseGlossary: false },
+      areas: { page: true },
+      bilingual: { page: "off" },
+    };
+    const manager = new window.BTE.TranslationManager({ getSettings: () => settings });
+    manager.settings = settings;
+    const engine = manager.engines.deepl;
+    const txt = "你".repeat(4000);
+    const items = [0, 1, 2, 3].map((i) => ({ key: String(i), text: txt }));
+    const batches = manager.buildBatches(items, engine, manager.buildEngineOptions("deepl", { targetLanguage: "en" }));
+    expect(batches.length).toBeGreaterThan(1);
+    for (const batch of batches) {
+      const bytes = batch.reduce((sum, item) => sum + engine.measureBatchUnit(item.text), 0);
+      expect(bytes).toBeLessThanOrEqual(engine.batchLimits().maxChars);
+    }
+  });
+});

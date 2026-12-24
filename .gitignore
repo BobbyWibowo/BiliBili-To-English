@@ -1,0 +1,23 @@
+# Dependencies and generated artifacts
+node_modules/
+coverage/
+playwright-report/
+test-results/
+web-ext-artifacts/
+unsigned-dist/
+signed-dist/
+release/
+.eslintcache
+
+# Local secrets and private test credentials
+.env*
+.web-extension-id
+tests/private/*
+!tests/private/README.md
+
+# Local-only Kilo knowledge and worktrees
+.kilo/
+.kilocode/
+
+# Generated legacy packaging config
+web-ext-config.mjs

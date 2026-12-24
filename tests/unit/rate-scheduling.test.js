@@ -1,0 +1,152 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const source = readFileSync(resolve(process.cwd(), "translation/engines/throttle.js"), "utf8");
+
+function loadRoot() {
+  window.BTE = {};
+  new Function("window", source)(window);
+  return window.BTE;
+}
+
+afterEach(() => {
+  delete window.BTE;
+});
+
+describe("RateGovernor scheduling", () => {
+  it("parses Retry-After seconds and HTTP dates", () => {
+    const ROOT = loadRoot();
+    expect(ROOT.parseRetryAfterMs("2")).toBe(2000);
+    expect(ROOT.parseRetryAfterMs("0.5")).toBe(500);
+    expect(ROOT.parseRetryAfterMs("")).toBe(0);
+    const future = new Date(Date.now() + 5000).toUTCString();
+    const ms = ROOT.parseRetryAfterMs(future);
+    expect(ms).toBeGreaterThan(3500);
+    expect(ms).toBeLessThanOrEqual(5500);
+  });
+
+  it("reduces concurrency on failures even with a fixed base cap and recovers on success", () => {
+    const ROOT = loadRoot();
+    const engine = {
+      baseIntervalMs: 100,
+      minIntervalMs: 100,
+      maxIntervalMs: 1000,
+      consecutiveFailures: 0,
+      baseMaxConcurrent: 4,
+    };
+    expect(ROOT.RateGovernor.maxConcurrent(engine)).toBe(4);
+    const before = Date.now();
+    ROOT.RateGovernor.rateLimited(engine, 250);
+    expect(engine.consecutiveFailures).toBe(1);
+    expect(engine.minIntervalMs).toBe(200);
+    expect(engine.retryAfterUntil).toBeGreaterThanOrEqual(before + 230);
+    expect(ROOT.RateGovernor.maxConcurrent(engine)).toBe(1);
+    ROOT.RateGovernor.success(engine);
+    expect(engine.consecutiveFailures).toBe(0);
+    expect(ROOT.RateGovernor.maxConcurrent(engine)).toBe(4);
+    expect(engine.minIntervalMs).toBeLessThan(200);
+  });
+
+  it("waits until Retry-After expires before starting the next request", async () => {
+    const ROOT = loadRoot();
+    const engine = {
+      baseIntervalMs: 10,
+      minIntervalMs: 10,
+      maxIntervalMs: 1000,
+      consecutiveFailures: 0,
+      baseMaxConcurrent: 4,
+      lastRequestAt: 0,
+      retryAfterUntil: Date.now() + 60,
+    };
+    const started = Date.now();
+    await ROOT.RateGovernor.schedule(engine, async () => "ok", 0);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(50);
+  });
+
+  it("spaces request starts and caps in-flight requests for non-caption work", async () => {
+    const ROOT = loadRoot();
+    const engine = {
+      baseIntervalMs: 30,
+      minIntervalMs: 30,
+      maxIntervalMs: 500,
+      consecutiveFailures: 0,
+      baseMaxConcurrent: 3,
+      lastRequestAt: 0,
+    };
+    const starts = [];
+    let active = 0;
+    let maxActive = 0;
+    const task = async () => {
+      starts.push(Date.now());
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 60));
+      active -= 1;
+      return true;
+    };
+    await Promise.all([1, 2, 3, 4].map(() => ROOT.RateGovernor.schedule(engine, task, 0)));
+    expect(starts).toHaveLength(4);
+    expect(maxActive).toBeLessThanOrEqual(2);
+    for (let i = 1; i < starts.length; i += 1) {
+      expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(24);
+    }
+  });
+});
+
+describe("Engine grouping helpers", () => {
+  it("builds groups using the supplied measurement and limits", () => {
+    const ROOT = loadRoot();
+    const groups = ROOT.buildTextGroups(
+      ["aaaa", "bbbb", "cccc", "dddd"],
+      { maxItems: 2, maxChars: 12 },
+      (text) => text.length + 2
+    );
+    expect(groups).toEqual([
+      ["aaaa", "bbbb"],
+      ["cccc", "dddd"],
+    ]);
+    expect(ROOT.buildTextGroups(["abcdefghijkl"], { maxItems: 5, maxChars: 5 }, (t) => t.length)).toEqual([
+      ["abcdefghijkl"],
+    ]);
+  });
+
+  it("runs engine groups concurrently while preserving output order", async () => {
+    const ROOT = loadRoot();
+    let active = 0;
+    let maxActive = 0;
+    const output = await ROOT.runEngineGroups(
+      [[1, 2], [3], [4, 5]],
+      async (group) => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((r) => setTimeout(r, 20));
+        active -= 1;
+        return group.map((value) => `t${value}`);
+      },
+      2
+    );
+    expect(output).toEqual(["t1", "t2", "t3", "t4", "t5"]);
+    expect(maxActive).toBe(2);
+  });
+
+  it("marks partial failures and throws when all groups fail", async () => {
+    const ROOT = loadRoot();
+    const partial = await ROOT.runEngineGroups(
+      [[1], [2]],
+      async (group) => {
+        if (group[0] === 1) throw new Error("boom");
+        return ["ok"];
+      },
+      2
+    );
+    expect(partial[0]).toBeNull();
+    expect(partial[1]).toBe("ok");
+    expect(partial.partialFailure).toBe(true);
+    await expect(
+      ROOT.runEngineGroups([["a"], ["b"]], async () => {
+        throw new Error("all fail");
+      }, 2)
+    ).rejects.toThrow("all fail");
+  });
+});
