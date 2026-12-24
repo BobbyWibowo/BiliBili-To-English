@@ -78,6 +78,7 @@
         "translation/engines/google.js",
         "translation/engines/deepl.js",
         "translation/engines/microsoft.js",
+        "translation/engines/azure.js",
         "translation/engines/yandex.js",
         "translation/engines/baidu.js",
         "translation/engines/youdao.js",

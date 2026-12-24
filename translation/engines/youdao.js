@@ -54,17 +54,18 @@
     constructor() {
       this.name = "youdao";
       this.maxItemsPerRequest = 12;
-      this.maxCharsPerRequest = 1500;
+      this.maxCharsPerRequest = 5000;
       this.baseIntervalMs = 120;
       this.minIntervalMs = 120;
       this.maxIntervalMs = 2000;
+      this.baseMaxConcurrent = 4;
       this.consecutiveFailures = 0;
       this.lastRequestAt = 0;
       this.lastError = null;
     }
 
-    noteRateLimited() {
-      (ROOT.RateGovernor || {}).rateLimited?.(this);
+    noteRateLimited(retryAfterMs) {
+      (ROOT.RateGovernor || {}).rateLimited?.(this, retryAfterMs);
     }
 
     noteSuccess() {
@@ -89,11 +90,21 @@
       try {
         const bg = await runtimeMessage(payload);
         if (!bg) throw new Error("empty background response");
-        return { ok: !!bg.ok, status: Number(bg.status || 0), text: String(bg.text || "") };
+        return {
+          ok: !!bg.ok,
+          status: Number(bg.status || 0),
+          text: String(bg.text || ""),
+          retryAfter: String(bg.retryAfter || ""),
+        };
       } catch (_error) {
         const response = await fetch(url, init);
         const text = await response.text();
-        return { ok: response.ok, status: response.status, text };
+        return {
+          ok: response.ok,
+          status: response.status,
+          text,
+          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
+        };
       }
     }
 
@@ -153,10 +164,15 @@
       const code = data ? String(data.errorCode) : "";
       if (!data || code !== "0") {
         this.lastError = code || `http-${res.status}`;
-        if (code === "411" || code === "412" || code === "304") {
-          this.noteRateLimited();
+        if (code === "411" || code === "412" || code === "304" || res.status === 429) {
+          const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(res.retryAfter) : 0;
+          this.noteRateLimited(retryAfterMs);
         }
-        throw new Error(`Youdao error ${code || res.status}`);
+        throw Object.assign(new Error(`Youdao error ${code || res.status}`), {
+          status: res.status || (code === "411" || code === "412" ? 429 : undefined),
+          reason: code === "411" || code === "412" || code === "304" || res.status === 429 ? "rate-limited" : undefined,
+          retryAfter: res.retryAfter || "",
+        });
       }
       const translation = Array.isArray(data.translation) ? data.translation.join("\n").trim() : "";
       this.noteSuccess();

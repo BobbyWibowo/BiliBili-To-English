@@ -60,9 +60,9 @@ CORS-blocked. Send `{ type: "bte:bgFetch", payload: { url, method, headers, body
 4. Add the popup interface strings to `languages/popupI18n.js`. Every key present in `en` must exist
    for your language, and `{v}` / `{name}` placeholders must survive translation.
 
-5. Check the engines map your code correctly. Google, Microsoft and Yandex accept plain ISO codes.
-   The others use their own: `toDeepLLang` (`PT-PT`), `toBaiduLang` (`spa`), `toYoudaoLang`
-   (`zh-CHS`), `toPapagoLang`.
+5. Check the engines map your code correctly. Google, Microsoft Translator (Web) and Yandex accept
+   plain ISO codes. The others use their own: `toAzureLang` (`zh-Hans`/`zh-Hant`), `toDeepLLang`
+   (`PT-PT`), `toBaiduLang` (`spa`), `toYoudaoLang` (`zh-CHS`), `toPapagoLang`.
 
 ## Adding an engine
 
@@ -70,7 +70,9 @@ Create `translation/engines/<name>.js` exporting a class on `window.BTE`:
 
 - `translate(texts, options)` → array the same length as `texts`, `null` where nothing was returned
 - Route requests through `bte:bgFetch`, and add the host to `host_permissions`
-- Pace requests with `ROOT.RateGovernor.schedule(this, task, priority)` so captions keep priority
+- Pace every outbound HTTP request individually with
+  `ROOT.RateGovernor.schedule(this, task, priority)` so captions keep priority and split/retry
+  subrequests still obey per-service limits
 - Guard messaging with `ROOT.isExtensionAlive()`
 - Set `this.lastError` (`"missing-key"`, `"missing-credentials"`, …) so the popup can explain itself
 - Throw on failure so the manager falls back (a `null` result means "nothing to translate" and is cached)

@@ -536,6 +536,12 @@
         <span class="save-hint" data-panel-hint></span>
       </div>
       <div class="panel-body">
+        <div class="card-title service-group-title"><span data-i18n="azureSettings">Azure AI Translator</span></div>
+        <section class="card tip-host">
+          <div class="row"><span class="row-label" data-i18n="azureKey">Azure API key</span><input type="password" id="azureApiKey" placeholder="Azure Translator key" autocomplete="off" /></div>
+          <div class="row"><span class="row-label" data-i18n="azureRegion">Region</span><input type="text" id="azureRegion" placeholder="e.g. eastus" autocomplete="off" spellcheck="false" /></div>
+          <div class="hint" data-i18n="azureNote">Create an Azure AI Translator resource (F0 free tier: 2M characters/month). Copy the key and region from Keys and Endpoint. Region is optional for a single-service global resource and required for regional or multi-service resources.</div>
+        </section>
         <div class="card-title service-group-title"><span data-i18n="deeplSettings">DeepL settings</span></div>
         <section class="card tip-host">
           <div class="row"><span class="row-label" data-i18n="deeplKey">DeepL key</span><input type="password" id="deeplKey" placeholder="xxxxxxxx:fx" /></div>
@@ -547,6 +553,9 @@
         <section class="card tip-host">
           <div class="row"><span class="row-label" data-i18n="appId">App ID</span><input type="text" id="baiduAppid" data-i18n-ph="appId" placeholder="App ID" autocomplete="off" spellcheck="false" /></div>
           <div class="row"><span class="row-label" data-i18n="secretKey">Secret key</span><input type="password" id="baiduSecret" data-i18n-ph="secretKey" placeholder="Secret key" autocomplete="off" /></div>
+          <div class="row"><span class="row-label" data-i18n="baiduPlan">API plan</span>
+            <select id="baiduPlan"><option value="standard" data-i18n="baiduPlanStandard">Standard</option><option value="advanced" data-i18n="baiduPlanAdvanced">Advanced</option><option value="enterprise" data-i18n="baiduPlanEnterprise">Enterprise</option></select>
+          </div>
           <div class="hint" data-i18n="baiduNote">Get a key from the General Translation API console at fanyi-api.baidu.com, then paste the App ID and Secret key.</div>
         </section>
         <div class="card-title service-group-title"><span data-i18n="youdaoSettings">Youdao settings</span></div>

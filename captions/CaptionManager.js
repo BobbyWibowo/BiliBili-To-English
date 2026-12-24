@@ -580,6 +580,7 @@
     isServiceConfigured(name, settings = this.settings) {
       if (name === "google" || name === "microsoft" || name === "yandex") return true;
       if (name === "deepl") return !!(settings?.deepl?.apiKey && settings.deepl.apiKey.trim());
+      if (name === "azure") return !!(settings?.azure?.apiKey && settings.azure.apiKey.trim());
       if (name === "baidu") {
         return !!(
           settings?.baidu?.appid &&

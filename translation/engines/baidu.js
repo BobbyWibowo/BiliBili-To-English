@@ -2,6 +2,11 @@
   const ROOT = (window.BTE = window.BTE || {});
 
   const API_URL = "https://fanyi-api.baidu.com/api/trans/vip/translate";
+  const PLAN_PROFILES = {
+    standard: { maxItems: 20, maxChars: 1000, baseIntervalMs: 1000, baseMaxConcurrent: 1 },
+    advanced: { maxItems: 20, maxChars: 6000, baseIntervalMs: 120, baseMaxConcurrent: 2 },
+    enterprise: { maxItems: 20, maxChars: 6000, baseIntervalMs: 50, baseMaxConcurrent: 4 },
+  };
 
   function md5(input) {
     function rl(n, c) { return (n << c) | (n >>> (32 - c)); }
@@ -111,18 +116,38 @@
   class BaiduEngine {
     constructor() {
       this.name = "baidu";
+      this.activePlan = "standard";
       this.maxItemsPerRequest = 20;
-      this.maxCharsPerRequest = 1800;
-      this.baseIntervalMs = 300;
-      this.minIntervalMs = 300;
-      this.maxIntervalMs = 2200;
+      this.maxCharsPerRequest = 1000;
+      this.baseIntervalMs = 1000;
+      this.minIntervalMs = 1000;
+      this.maxIntervalMs = 6000;
+      this.baseMaxConcurrent = 1;
+      this.groupConcurrency = 1;
       this.consecutiveFailures = 0;
+      this.retryAfterUntil = 0;
       this.lastRequestAt = 0;
       this.lastError = null;
     }
 
-    noteRateLimited() {
-      (ROOT.RateGovernor || {}).rateLimited?.(this);
+    applyProfile(plan) {
+      const next = PLAN_PROFILES[plan] ? plan : "standard";
+      if (this.activePlan === next && this.maxCharsPerRequest === PLAN_PROFILES[next].maxChars) return;
+      const profile = PLAN_PROFILES[next];
+      this.activePlan = next;
+      this.maxItemsPerRequest = profile.maxItems;
+      this.maxCharsPerRequest = profile.maxChars;
+      this.baseIntervalMs = profile.baseIntervalMs;
+      this.minIntervalMs = profile.baseIntervalMs;
+      this.maxIntervalMs = Math.max(6000, profile.baseIntervalMs * 6);
+      this.baseMaxConcurrent = profile.baseMaxConcurrent;
+      this.groupConcurrency = profile.baseMaxConcurrent;
+      this.consecutiveFailures = 0;
+      this.retryAfterUntil = 0;
+    }
+
+    noteRateLimited(retryAfterMs) {
+      (ROOT.RateGovernor || {}).rateLimited?.(this, retryAfterMs);
     }
 
     noteSuccess() {
@@ -147,11 +172,21 @@
       try {
         const bg = await runtimeMessage(payload);
         if (!bg) throw new Error("empty background response");
-        return { ok: !!bg.ok, status: Number(bg.status || 0), text: String(bg.text || "") };
+        return {
+          ok: !!bg.ok,
+          status: Number(bg.status || 0),
+          text: String(bg.text || ""),
+          retryAfter: String(bg.retryAfter || ""),
+        };
       } catch (_error) {
         const response = await fetch(url, init);
         const text = await response.text();
-        return { ok: response.ok, status: response.status, text };
+        return {
+          ok: response.ok,
+          status: response.status,
+          text,
+          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
+        };
       }
     }
 
@@ -166,22 +201,18 @@
       return map[lower] || lower.split("-")[0];
     }
 
-    buildGroups(texts) {
-      const groups = [];
-      let current = [];
-      let charCount = 0;
-      texts.forEach((text) => {
-        const addition = text.length + 1;
-        if (current.length > 0 && (current.length >= this.maxItemsPerRequest || charCount + addition > this.maxCharsPerRequest)) {
-          groups.push(current);
-          current = [];
-          charCount = 0;
-        }
-        current.push(text);
-        charCount += addition;
-      });
-      if (current.length) groups.push(current);
-      return groups;
+    batchLimits(options) {
+      const plan = PLAN_PROFILES[options?.baiduPlan] ? options.baiduPlan : this.activePlan;
+      const profile = PLAN_PROFILES[plan] || PLAN_PROFILES.standard;
+      return { maxItems: profile.maxItems, maxChars: profile.maxChars };
+    }
+
+    measureBatchUnit(text) {
+      return String(text || "").length + 1;
+    }
+
+    buildGroups(texts, options) {
+      return ROOT.buildTextGroups(texts, this.batchLimits(options), (text) => this.measureBatchUnit(text));
     }
 
     async translate(texts, options) {
@@ -192,13 +223,16 @@
         this.lastError = "missing-credentials";
         return new Array(texts.length).fill(null);
       }
+      this.applyProfile(options?.baiduPlan);
       this.lastError = null;
       const from = this.toBaiduLang(options?.sourceLanguage);
       const to = this.toBaiduLang(options?.targetLanguage) || "en";
       const priority = options?.priority;
-      const groups = this.buildGroups(texts);
-      return ROOT.runEngineGroups(groups, (group) =>
-        this.schedule(() => this.translateGroup(group, { appid, secret, from, to }), priority)
+      const groups = this.buildGroups(texts, options);
+      return ROOT.runEngineGroups(
+        groups,
+        (group) => this.schedule(() => this.translateGroup(group, { appid, secret, from, to }), priority),
+        this.groupConcurrency || 1
       );
     }
 
@@ -225,10 +259,14 @@
       if (data && data.error_code) {
         const code = String(data.error_code);
         this.lastError = `${code}:${data.error_msg || ""}`;
-        if (code === "54003" || code === "54005" || code === "54004") {
-          this.noteRateLimited();
+        if (code === "54003" || code === "54005") {
+          const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(res.retryAfter) : 0;
+          this.noteRateLimited(retryAfterMs);
         }
-        throw new Error(`Baidu error ${code} ${data.error_msg || ""}`);
+        throw Object.assign(new Error(`Baidu error ${code} ${data.error_msg || ""}`), {
+          status: code === "54003" ? 429 : undefined,
+          reason: code === "54004" ? "quota-exceeded" : code === "54003" || code === "54005" ? "rate-limited" : undefined,
+        });
       }
       const results = Array.isArray(data?.trans_result) ? data.trans_result : [];
       if (!results.length) {

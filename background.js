@@ -274,6 +274,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         status: response.status,
         statusText: response.statusText,
         text,
+        retryAfter:
+          response.headers && typeof response.headers.get === "function"
+            ? response.headers.get("retry-after") || ""
+            : "",
       });
     })
     .catch((error) => {

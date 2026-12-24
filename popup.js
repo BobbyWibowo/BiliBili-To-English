@@ -25,11 +25,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     languageSelect: document.getElementById("languageSelect"),
     serviceList: document.getElementById("serviceList"),
     engineStatus: document.getElementById("engineStatus"),
+    azureApiKey: document.getElementById("azureApiKey"),
+    azureRegion: document.getElementById("azureRegion"),
     deeplKey: document.getElementById("deeplKey"),
     deeplEndpoint: document.getElementById("deeplEndpoint"),
     optimizeUsage: document.getElementById("optimizeUsage"),
     baiduAppid: document.getElementById("baiduAppid"),
     baiduSecret: document.getElementById("baiduSecret"),
+    baiduPlan: document.getElementById("baiduPlan"),
     youdaoAppKey: document.getElementById("youdaoAppKey"),
     youdaoAppSecret: document.getElementById("youdaoAppSecret"),
     papagoClientId: document.getElementById("papagoClientId"),
@@ -82,12 +85,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.appVersion.textContent = `v${localVersion}`;
 
   const BILINGUAL_AREAS = ["page", "comments", "dynamic", "danmaku", "captions"];
-  const SERVICE_IDS = ["google", "microsoft", "yandex", "deepl", "baidu", "youdao", "papago"];
+  const SERVICE_IDS = ["google", "microsoft", "yandex", "azure", "deepl", "baidu", "youdao", "papago"];
   const ENGINE_ICONS = {
     google:
       '<svg viewBox="0 0 48 48" width="16" height="16"><path fill="#4285F4" d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z"/><path fill="#34A853" d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.69 28.18C11.25 26.86 11 25.45 11 24s.25-2.86.69-4.18v-5.7H4.34C2.85 17.09 2 20.45 2 24s.85 6.91 2.34 9.88l7.35-5.7z"/><path fill="#EA4335" d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7c1.73-5.2 6.58-9.07 12.31-9.07z"/></svg>',
     microsoft:
       '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="2" width="9" height="9" fill="#F25022"/><rect x="13" y="2" width="9" height="9" fill="#7FBA00"/><rect x="2" y="13" width="9" height="9" fill="#00A4EF"/><rect x="13" y="13" width="9" height="9" fill="#FFB900"/></svg>',
+    azure:
+      '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#0078D4"/><path d="M7.2 17.2 11.4 6.8h1.9l4.2 10.4h-2.15l-.86-2.25h-4.3l-.86 2.25H7.2Zm3.55-3.95h2.55L12.05 9.7l-1.3 3.55Z" fill="#fff"/></svg>',
     deepl:
       '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#0f2b46"/><text x="12" y="17" font-size="13" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">D</text></svg>',
     yandex:
@@ -117,13 +122,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const ENGINE_I18N_KEY = {
-    google: "svcGoogle", microsoft: "svcMicrosoft", yandex: "svcYandex",
+    google: "svcGoogle", microsoft: "svcMicrosoft", azure: "svcAzure", yandex: "svcYandex",
     baidu: "svcBaidu", youdao: "svcYoudao", papago: "svcPapago", deepl: "svcDeepL",
   };
   const ENGINE_FALLBACK_NAME = {
-    google: "Google Translate", microsoft: "Microsoft Translator",
-    yandex: "Yandex Translate", baidu: "Baidu Translate", youdao: "Youdao Translate",
-    papago: "Naver Papago", deepl: "DeepL",
+    google: "Google Translate", microsoft: "Microsoft Translator (Web)",
+    azure: "Azure AI Translator", yandex: "Yandex Translate", baidu: "Baidu Translate",
+    youdao: "Youdao Translate", papago: "Naver Papago", deepl: "DeepL",
   };
   const engineName = (id) => (I18N && I18N[ENGINE_I18N_KEY[id]]) || ENGINE_FALLBACK_NAME[id] || id;
 
@@ -286,6 +291,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (reason === "timeout") return I18N.svcTimeout || "timed out";
     if (reason === "offline" || reason === "network") return I18N.svcNoConnect || "cannot connect";
     if (reason === "missing-key" || reason === "missing-credentials") return I18N.svcNotConfigured || "is not configured";
+    if (reason === "quota-exceeded") return I18N.svcQuota || "exhausted its quota";
     return I18N.svcUnavailable || "is unavailable";
   }
 
@@ -293,6 +299,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const s = settings || {};
     const has = (v) => !!(v && String(v).trim());
     if (engine === "deepl") return !has(s.deepl && s.deepl.apiKey);
+    if (engine === "azure") return !has(s.azure && s.azure.apiKey);
     if (engine === "baidu") return !(has(s.baidu && s.baidu.appid) && has(s.baidu && s.baidu.secret));
     if (engine === "youdao") return !(has(s.youdao && s.youdao.appKey) && has(s.youdao && s.youdao.appSecret));
     if (engine === "papago") return !(has(s.papago && s.papago.clientId) && has(s.papago && s.papago.clientSecret));
@@ -837,11 +844,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     els.languageSelect.value = settings.targetLanguage || "en";
     setLanguageDropdown(settings.targetLanguage || "en");
     renderServiceList();
+    els.azureApiKey.value = settings.azure?.apiKey || "";
+    els.azureRegion.value = settings.azure?.region || "";
     els.deeplKey.value = settings.deepl?.apiKey || "";
     els.deeplEndpoint.value = settings.deepl?.endpointMode || "auto";
     els.optimizeUsage.checked = settings.optimizeUsage === true;
     els.baiduAppid.value = settings.baidu?.appid || "";
     els.baiduSecret.value = settings.baidu?.secret || "";
+    els.baiduPlan.value = settings.baidu?.plan || "standard";
     els.youdaoAppKey.value = settings.youdao?.appKey || "";
     els.youdaoAppSecret.value = settings.youdao?.appSecret || "";
     els.papagoClientId.value = settings.papago?.clientId || "";
@@ -1059,11 +1069,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.optimizeUsage.addEventListener("change", () => {
     persist({ optimizeUsage: els.optimizeUsage.checked });
   });
+  els.azureApiKey.addEventListener("change", () => {
+    persist({ azure: { apiKey: els.azureApiKey.value.trim() } });
+  });
+  els.azureRegion.addEventListener("change", () => {
+    persist({ azure: { region: els.azureRegion.value.trim() } });
+  });
   els.baiduAppid.addEventListener("change", () => {
     persist({ baidu: { appid: els.baiduAppid.value.trim() } });
   });
   els.baiduSecret.addEventListener("change", () => {
     persist({ baidu: { secret: els.baiduSecret.value.trim() } });
+  });
+  els.baiduPlan.addEventListener("change", () => {
+    persist({ baidu: { plan: els.baiduPlan.value } });
   });
   els.youdaoAppKey.addEventListener("change", () => {
     persist({ youdao: { appKey: els.youdaoAppKey.value.trim() } });

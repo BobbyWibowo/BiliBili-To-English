@@ -1,15 +1,41 @@
 (function () {
   const ROOT = (window.BTE = window.BTE || {});
 
+  const MAX_FORM_BODY_BYTES = 128 * 1024;
+  const FORM_SAFETY_MARGIN_BYTES = 1024;
+  const QUOTA_COOLDOWN_MS = 60 * 60 * 1000;
+
+  function formEncodedBytes(text) {
+    try {
+      return new URLSearchParams({ t: String(text || "") }).toString().length - 2;
+    } catch (_error) {
+      return String(text || "").length * 9;
+    }
+  }
+
   class DeepLEngine {
     constructor() {
       this.name = "deepl";
       this.baseIntervalMs = 350;
       this.minIntervalMs = 350;
+      this.maxIntervalMs = 6000;
+      this.baseMaxConcurrent = 2;
+      this.groupConcurrency = 2;
+      this.consecutiveFailures = 0;
+      this.retryAfterUntil = 0;
       this.maxItemsPerRequest = 50;
-      this.maxCharsPerRequest = 110_000;
+      this.maxCharsPerRequest = MAX_FORM_BODY_BYTES - FORM_SAFETY_MARGIN_BYTES;
       this.lastRequestAt = 0;
       this.lastError = null;
+      this.quotaCooldownUntil = 0;
+    }
+
+    noteRateLimited(retryAfterMs) {
+      (ROOT.RateGovernor || {}).rateLimited?.(this, retryAfterMs);
+    }
+
+    noteSuccess() {
+      (ROOT.RateGovernor || {}).success?.(this);
     }
 
     schedule(task, priority) {
@@ -49,6 +75,7 @@
               status: Number(bg.status || 0),
               statusText: String(bg.statusText || ""),
               text: String(bg.text || ""),
+              retryAfter: String(bg.retryAfter || ""),
             };
           }
         } catch (_error) {
@@ -56,7 +83,13 @@
       }
       const response = await fetch(url, init);
       const text = await response.text();
-      return { ok: response.ok, status: response.status, statusText: response.statusText, text };
+      return {
+        ok: response.ok,
+        status: response.status,
+        statusText: response.statusText,
+        text,
+        retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
+      };
     }
 
     resolveEndpoint(mode, key) {
@@ -91,27 +124,19 @@
       return map[lower] || lower.replace(/_/g, "-").toUpperCase();
     }
 
+    batchLimits() {
+      return {
+        maxItems: this.maxItemsPerRequest,
+        maxChars: MAX_FORM_BODY_BYTES - FORM_SAFETY_MARGIN_BYTES,
+      };
+    }
+
+    measureBatchUnit(text) {
+      return 6 + formEncodedBytes(text);
+    }
+
     buildGroups(texts) {
-      const groups = [];
-      let current = [];
-      let charCount = 0;
-      texts.forEach((text) => {
-        const addition = text.length;
-        if (
-          current.length > 0 &&
-          (current.length >= this.maxItemsPerRequest || charCount + addition > this.maxCharsPerRequest)
-        ) {
-          groups.push(current);
-          current = [];
-          charCount = 0;
-        }
-        current.push(text);
-        charCount += addition;
-      });
-      if (current.length) {
-        groups.push(current);
-      }
-      return groups;
+      return ROOT.buildTextGroups(texts, this.batchLimits(), (text) => this.measureBatchUnit(text));
     }
 
     async translate(texts, options) {
@@ -123,6 +148,9 @@
         this.lastError = "missing-key";
         return new Array(texts.length).fill(null);
       }
+      if (Date.now() < this.quotaCooldownUntil) {
+        throw Object.assign(new Error("DeepL quota exhausted"), { status: 456, reason: "quota-exceeded" });
+      }
       this.lastError = null;
       const endpointMode = options?.endpointMode || "auto";
       const endpoint = this.resolveEndpoint(endpointMode, key);
@@ -133,17 +161,20 @@
         : null;
       const priority = options?.priority;
       const groups = this.buildGroups(texts);
-      return ROOT.runEngineGroups(groups, (group) =>
-        this.schedule(
-          () =>
-            this.translateGroup(group, {
-              endpoint,
-              key,
-              targetLang,
-              sourceLang,
-            }),
-          priority
-        )
+      return ROOT.runEngineGroups(
+        groups,
+        (group) =>
+          this.schedule(
+            () =>
+              this.translateGroup(group, {
+                endpoint,
+                key,
+                targetLang,
+                sourceLang,
+              }),
+            priority
+          ),
+        this.groupConcurrency || 1
       );
     }
 
@@ -170,16 +201,29 @@
           data = {};
         }
         if (!response.ok) {
-          const message = data?.message || `DeepL request failed (${response.status})`;
+          const status = Number(response.status) || 0;
+          const message = data?.message || `DeepL request failed (${status})`;
           this.lastError = message;
+          const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(response.retryAfter) : 0;
+          if (status === 429 || status === 529 || status === 500 || status === 503) {
+            this.noteRateLimited(retryAfterMs);
+          } else if (status === 456) {
+            this.quotaCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
+          }
           if (!ROOT.isExtensionAlive || ROOT.isExtensionAlive()) {
             console.warn("BTE DeepL error:", message);
           }
-          throw Object.assign(new Error(message), { status: response.status || undefined });
+          throw Object.assign(new Error(message), {
+            status: status || undefined,
+            reason: status === 429 || status === 529 ? "rate-limited" : status === 456 ? "quota-exceeded" : undefined,
+            retryAfter: response.retryAfter || "",
+          });
         }
         if (!Array.isArray(data?.translations)) {
           throw Object.assign(new Error("DeepL returned no translations"), { status: 502 });
         }
+        this.noteSuccess();
+        this.lastError = null;
         const translations = data.translations;
         return texts.map((input, index) => {
           const output = translations[index]?.text;

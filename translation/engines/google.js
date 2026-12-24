@@ -13,10 +13,6 @@
   // Google sometimes adds spaces inside the split token.
   const SPLIT_PATTERN = /\s*<{2,3}\s*BTE[\s_]*SPLIT[\s_]*TOKEN\s*>{2,3}\s*/i;
 
-  function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
-
   function googleError(message, status, reason, extra) {
     return Object.assign(new Error(message), { status, reason }, extra || {});
   }
@@ -28,6 +24,8 @@
       this.minIntervalMs = 130;
       this.maxIntervalMs = 2500;
       this.consecutiveFailures = 0;
+      this.baseMaxConcurrent = 4;
+      this.groupConcurrency = 2;
       this.maxCharsPerRequest = 3500;
       this.maxItemsPerRequest = 40;
       this.separator = "\n<<<BTE_SPLIT_TOKEN>>>\n";
@@ -40,8 +38,8 @@
       this.reportsErrors = true;
     }
 
-    noteRateLimited() {
-      (ROOT.RateGovernor || {}).rateLimited?.(this);
+    noteRateLimited(retryAfterMs) {
+      (ROOT.RateGovernor || {}).rateLimited?.(this, retryAfterMs);
     }
 
     noteSuccess() {
@@ -60,28 +58,16 @@
       }
     }
 
+    batchLimits() {
+      return { maxItems: this.maxItemsPerRequest, maxChars: MAX_ENCODED_QUERY_BYTES };
+    }
+
+    measureBatchUnit(text) {
+      return this.encodedSize(text) + this.encodedSize(this.separator);
+    }
+
     buildGroups(texts) {
-      const groups = [];
-      const separatorBytes = this.encodedSize(this.separator);
-      let current = [];
-      let bytes = 0;
-      texts.forEach((text) => {
-        const addition = this.encodedSize(text) + separatorBytes;
-        if (
-          current.length > 0 &&
-          (current.length >= this.maxItemsPerRequest || bytes + addition > MAX_ENCODED_QUERY_BYTES)
-        ) {
-          groups.push(current);
-          current = [];
-          bytes = 0;
-        }
-        current.push(text);
-        bytes += addition;
-      });
-      if (current.length) {
-        groups.push(current);
-      }
-      return groups;
+      return ROOT.buildTextGroups(texts, this.batchLimits(), (text) => this.measureBatchUnit(text));
     }
 
     inCooldown() {
@@ -101,37 +87,16 @@
       const sourceLanguage = options?.sourceLanguage || "auto";
       const priority = options?.priority;
       const groups = this.buildGroups(texts);
-      const output = [];
-      let failedGroups = 0;
-      let lastError = null;
-      for (const group of groups) {
-        if (this.inCooldown()) {
-          failedGroups += 1;
-          lastError = lastError || googleError("Google Translate is rate limited (cooldown)", 429, "rate-limited");
-          output.push(...new Array(group.length).fill(null));
-          continue;
-        }
-        try {
-          const translatedGroup = await this.schedule(
-            () => this.translateGroup(group, sourceLanguage, targetLanguage),
-            priority
-          );
-          output.push(...translatedGroup);
-        } catch (error) {
-          failedGroups += 1;
-          lastError = error;
-          output.push(...new Array(group.length).fill(null));
-        }
-      }
-      if (failedGroups && failedGroups === groups.length) {
-        throw lastError;
-      }
-      if (failedGroups) {
-        // Some groups translated, some failed: tell the manager those nulls are errors, not
-        // "nothing to translate", so it retries them elsewhere and does not negative-cache them.
-        output.partialFailure = true;
-      }
-      return output;
+      return ROOT.runEngineGroups(
+        groups,
+        (group) => {
+          if (this.inCooldown()) {
+            throw googleError("Google Translate is rate limited (cooldown)", 429, "rate-limited");
+          }
+          return this.translateGroup(group, sourceLanguage, targetLanguage, priority);
+        },
+        this.groupConcurrency || 1
+      );
     }
 
     splitJoined(translatedJoined, expectedCount) {
@@ -147,10 +112,17 @@
       return trimmed && trimmed !== String(original || "").trim() ? trimmed : null;
     }
 
-    async translateGroup(texts, sourceLanguage, targetLanguage) {
+    async requestScheduled(text, sourceLanguage, targetLanguage, priority) {
+      return this.schedule(
+        () => this.requestTranslation(text, sourceLanguage, targetLanguage),
+        priority
+      );
+    }
+
+    async translateGroup(texts, sourceLanguage, targetLanguage, priority) {
       if (texts.length === 1) {
         try {
-          const single = await this.requestTranslation(texts[0], sourceLanguage, targetLanguage);
+          const single = await this.requestScheduled(texts[0], sourceLanguage, targetLanguage, priority);
           return [this.toResult(single, texts[0])];
         } catch (error) {
           // One line Google refuses outright: leave it untranslated rather than failing its group.
@@ -160,7 +132,12 @@
       }
       let translatedJoined = null;
       try {
-        translatedJoined = await this.requestTranslation(texts.join(this.separator), sourceLanguage, targetLanguage);
+        translatedJoined = await this.requestScheduled(
+          texts.join(this.separator),
+          sourceLanguage,
+          targetLanguage,
+          priority
+        );
       } catch (error) {
         if (!error || !error.tooLong) throw error;
       }
@@ -172,9 +149,18 @@
       // half in turn. Sequential with the engine's pacing — the old path fired six parallel
       // single-line requests outside the scheduler, which is what tripped Google's rate limit.
       const middle = Math.ceil(texts.length / 2);
-      const left = await this.translateGroup(texts.slice(0, middle), sourceLanguage, targetLanguage);
-      await sleep(this.minIntervalMs || 0);
-      const right = await this.translateGroup(texts.slice(middle), sourceLanguage, targetLanguage);
+      const left = await this.translateGroup(
+        texts.slice(0, middle),
+        sourceLanguage,
+        targetLanguage,
+        priority
+      );
+      const right = await this.translateGroup(
+        texts.slice(middle),
+        sourceLanguage,
+        targetLanguage,
+        priority
+      );
       return left.concat(right);
     }
 
@@ -189,7 +175,7 @@
       return merged;
     }
 
-    noteRequestFailure(status, reason) {
+    noteRequestFailure(status, reason, retryAfterMs) {
       this.lastError = reason;
       if (status === 429) {
         if (this.inCooldown()) return;
@@ -201,7 +187,7 @@
         this.cooldownUntil = Date.now() + cooldown;
       }
       if (status === 429 || status >= 500) {
-        this.noteRateLimited();
+        this.noteRateLimited(retryAfterMs);
       }
     }
 
@@ -218,7 +204,12 @@
       try {
         const response = await fetch(url, { ...init, signal: controller ? controller.signal : undefined });
         const text = await response.text();
-        return { ok: response.ok, status: response.status, text };
+        return {
+          ok: response.ok,
+          status: response.status,
+          text,
+          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
+        };
       } catch (error) {
         if (controller && controller.signal.aborted) {
           throw googleError("Google Translate request timed out", 0, "timeout", { timedOut: true });
@@ -252,7 +243,12 @@
                 reject(new Error((response && response.error) || "background fetch failed"));
                 return;
               }
-              resolve({ ok: !!response.ok, status: Number(response.status) || 0, text: response.text || "" });
+              resolve({
+                ok: !!response.ok,
+                status: Number(response.status) || 0,
+                text: response.text || "",
+                retryAfter: response.retryAfter || "",
+              });
             }
           );
         } catch (error) {
@@ -306,7 +302,7 @@
       try {
         response = await this.fetchResponse(url, init);
       } catch (error) {
-        this.noteRequestFailure(0, error.reason || "network");
+        this.noteRequestFailure(0, error.reason || "network", 0);
         throw error;
       }
 
@@ -320,7 +316,8 @@
           });
         }
         const reason = status === 429 ? "rate-limited" : "unavailable";
-        this.noteRequestFailure(status, reason);
+        const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(response.retryAfter) : 0;
+        this.noteRequestFailure(status, reason, retryAfterMs);
         throw googleError(`Google Translate request failed (${status})`, status || 503, reason);
       }
 
@@ -331,7 +328,7 @@
         // A 200 with an HTML body is Google's "unusual traffic" interstitial.
         const captcha = /unusual traffic|sorry\/index|recaptcha/i.test(response.text || "");
         const reason = captcha ? "captcha" : "unavailable";
-        this.noteRequestFailure(captcha ? 429 : 503, reason);
+        this.noteRequestFailure(captcha ? 429 : 503, reason, 0);
         throw googleError("Google Translate returned an unexpected response", captcha ? 429 : 503, reason);
       }
       this.noteRequestSuccess();

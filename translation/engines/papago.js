@@ -36,17 +36,18 @@
     constructor() {
       this.name = "papago";
       this.maxItemsPerRequest = 10;
-      this.maxCharsPerRequest = 1000;
+      this.maxCharsPerRequest = 5000;
       this.baseIntervalMs = 120;
       this.minIntervalMs = 120;
       this.maxIntervalMs = 2000;
+      this.baseMaxConcurrent = 4;
       this.consecutiveFailures = 0;
       this.lastRequestAt = 0;
       this.lastError = null;
     }
 
-    noteRateLimited() {
-      (ROOT.RateGovernor || {}).rateLimited?.(this);
+    noteRateLimited(retryAfterMs) {
+      (ROOT.RateGovernor || {}).rateLimited?.(this, retryAfterMs);
     }
 
     noteSuccess() {
@@ -71,11 +72,21 @@
       try {
         const bg = await runtimeMessage(payload);
         if (!bg) throw new Error("empty background response");
-        return { ok: !!bg.ok, status: Number(bg.status || 0), text: String(bg.text || "") };
+        return {
+          ok: !!bg.ok,
+          status: Number(bg.status || 0),
+          text: String(bg.text || ""),
+          retryAfter: String(bg.retryAfter || ""),
+        };
       } catch (_error) {
         const response = await fetch(url, init);
         const text = await response.text();
-        return { ok: response.ok, status: response.status, text };
+        return {
+          ok: response.ok,
+          status: response.status,
+          text,
+          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
+        };
       }
     }
 
@@ -132,8 +143,15 @@
       if (!res.ok || !data || data.error || !data.message) {
         const code = data?.error?.errorCode || res.status;
         this.lastError = String(code || "unknown");
-        if (res.status === 429) this.noteRateLimited();
-        throw new Error(`Papago error ${code}`);
+        if (res.status === 429 || res.status === 500 || res.status === 503) {
+          const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(res.retryAfter) : 0;
+          this.noteRateLimited(retryAfterMs);
+        }
+        throw Object.assign(new Error(`Papago error ${code}`), {
+          status: res.status || undefined,
+          reason: res.status === 429 ? "rate-limited" : undefined,
+          retryAfter: res.retryAfter || "",
+        });
       }
       const translated = String(data.message?.result?.translatedText || "").trim();
       this.noteSuccess();

@@ -43,6 +43,8 @@
       this.minIntervalMs = 200;
       this.maxIntervalMs = 3000;
       this.consecutiveFailures = 0;
+      this.baseMaxConcurrent = 4;
+      this.groupConcurrency = 2;
       this.lastRequestAt = 0;
       this.ucid = "";
       this.ucidCreatedAt = 0;
@@ -65,8 +67,8 @@
       return this.ucid;
     }
 
-    noteRateLimited() {
-      (ROOT.RateGovernor || {}).rateLimited?.(this);
+    noteRateLimited(retryAfterMs) {
+      (ROOT.RateGovernor || {}).rateLimited?.(this, retryAfterMs);
     }
 
     noteSuccess() {
@@ -96,6 +98,7 @@
           status: Number(bg.status || 0),
           statusText: String(bg.statusText || ""),
           text: String(bg.text || ""),
+          retryAfter: String(bg.retryAfter || ""),
         };
       } catch (_error) {
         const response = await fetch(url, init);
@@ -105,6 +108,7 @@
           status: response.status,
           statusText: response.statusText,
           text,
+          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
         };
       }
     }
@@ -123,27 +127,16 @@
       return map[lower] || lower.split("-")[0];
     }
 
+    batchLimits() {
+      return { maxItems: this.maxItemsPerRequest, maxChars: this.maxCharsPerRequest };
+    }
+
+    measureBatchUnit(text) {
+      return String(text || "").length;
+    }
+
     buildGroups(texts) {
-      const groups = [];
-      let current = [];
-      let charCount = 0;
-      texts.forEach((text) => {
-        const addition = text.length;
-        if (
-          current.length > 0 &&
-          (current.length >= this.maxItemsPerRequest || charCount + addition > this.maxCharsPerRequest)
-        ) {
-          groups.push(current);
-          current = [];
-          charCount = 0;
-        }
-        current.push(text);
-        charCount += addition;
-      });
-      if (current.length) {
-        groups.push(current);
-      }
-      return groups;
+      return ROOT.buildTextGroups(texts, this.batchLimits(), (text) => this.measureBatchUnit(text));
     }
 
     async translate(texts, options) {
@@ -158,15 +151,14 @@
       const lang = source && source !== target ? `${source}-${target}` : target;
       const priority = options?.priority;
       const groups = this.buildGroups(texts);
-      return ROOT.runEngineGroups(groups, (group) => {
-        if (Date.now() < this.cooldownUntil) {
-          throw Object.assign(new Error("Yandex unavailable (cooldown)"), { reason: this.lastError || "cooldown" });
-        }
-        return this.schedule(() => this.translateGroup(group, lang, false), priority);
-      });
+      return ROOT.runEngineGroups(
+        groups,
+        (group) => this.translateGroup(group, lang, false, priority),
+        this.groupConcurrency || 1
+      );
     }
 
-    async translateGroup(texts, lang, retriedUcid) {
+    async translateGroup(texts, lang, retriedUcid, priority) {
       this.reqCounter += 1;
       const query = new URLSearchParams();
       query.set("ucid", this.getUcid());
@@ -178,12 +170,16 @@
       const body = new URLSearchParams();
       texts.forEach((text) => body.append("text", text));
 
-      const res = await this.request(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-        credentials: "omit",
-      });
+      const res = await this.schedule(
+        () =>
+          this.request(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString(),
+            credentials: "omit",
+          }),
+        priority
+      );
 
       const data = parseJsonSafe(res.text);
       const code = data && Number.isFinite(Number(data.code)) ? Number(data.code) : null;
@@ -192,19 +188,21 @@
       if (ucidRejected && !retriedUcid) {
         this.ucid = "";
         this.ucidCreatedAt = 0;
-        return this.translateGroup(texts, lang, true);
+        return this.translateGroup(texts, lang, true, priority);
       }
 
-      if (res.status === 429 || res.status >= 500) {
-        this.noteRateLimited();
+      const transient = res.status === 429 || res.status >= 500 || code === 429 || code >= 500;
+      if (transient) {
+        const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(res.retryAfter) : 0;
+        this.noteRateLimited(retryAfterMs);
       }
 
       if (!res.ok || !data || (code !== null && code !== 200)) {
-        this.lastError = res.status === 429 ? "rate-limited" : "unavailable";
-        this.cooldownUntil = Date.now() + FAIL_COOLDOWN_MS;
+        this.lastError = res.status === 429 || code === 429 ? "rate-limited" : "unavailable";
+        if (transient) this.cooldownUntil = Date.now() + FAIL_COOLDOWN_MS;
         throw Object.assign(
           new Error(`Yandex request failed (${res.status}${code !== null ? `/code ${code}` : ""})`),
-          { status: res.status || undefined, reason: this.lastError }
+          { status: res.status || undefined, reason: this.lastError, retryAfter: res.retryAfter || "" }
         );
       }
 

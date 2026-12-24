@@ -3,8 +3,11 @@
 
   const STORAGE_KEY = "bteSettingsV2";
   const LOCAL_DEEPL_KEY = "bteDeepLApiKey";
+  const LOCAL_AZURE_KEY = "bteAzureApiKey";
+  const LOCAL_AZURE_REGION = "bteAzureRegion";
   const LOCAL_MICROSOFT_KEY = "bteMicrosoftApiKey";
   const LOCAL_MICROSOFT_REGION = "bteMicrosoftRegion";
+  const LOCAL_LEGACY_MICROSOFT_KEYS = [LOCAL_MICROSOFT_KEY, LOCAL_MICROSOFT_REGION];
   const LOCAL_BAIDU_APPID = "bteBaiduAppid";
   const LOCAL_BAIDU_SECRET = "bteBaiduSecret";
   const LOCAL_YOUDAO_APPKEY = "bteYoudaoAppKey";
@@ -15,8 +18,8 @@
   const PERSISTENT_CACHE_KEY = "btePersistentCacheV2";
   const LOCAL_CREDENTIAL_KEYS = [
     LOCAL_DEEPL_KEY,
-    LOCAL_MICROSOFT_KEY,
-    LOCAL_MICROSOFT_REGION,
+    LOCAL_AZURE_KEY,
+    LOCAL_AZURE_REGION,
     LOCAL_BAIDU_APPID,
     LOCAL_BAIDU_SECRET,
     LOCAL_YOUDAO_APPKEY,
@@ -33,7 +36,7 @@
   const LEGACY_CACHE_MAX_ENTRIES = 2000;
   const LEGACY_CACHE_MAX_BYTES = 4 * 1024 * 1024;
   const PREVIOUS_CACHE_MAX_ENTRIES = 10000;
-  const SERVICE_IDS = ["google", "microsoft", "yandex", "deepl", "baidu", "youdao", "papago"];
+  const SERVICE_IDS = ["google", "microsoft", "yandex", "azure", "deepl", "baidu", "youdao", "papago"];
   const DEFAULT_ENABLED_SERVICES = ["google", "microsoft", "yandex"];
   const LEGACY_ENGINE_CHAINS = {
     google: ["google", "microsoft", "deepl"],
@@ -56,14 +59,14 @@
       apiKey: "",
       endpointMode: "auto",
     },
-    microsoft: {
+    azure: {
       apiKey: "",
       region: "",
-      useAzure: false,
     },
     baidu: {
       appid: "",
       secret: "",
+      plan: "standard",
     },
     youdao: {
       appKey: "",
@@ -207,13 +210,16 @@
     delete merged.deepl.optimizeUsage;
     delete merged.deepl.fallbackToGoogle;
     delete merged.deepl.fallbackToMicrosoft;
-    merged.microsoft = merged.microsoft || {};
-    merged.microsoft.apiKey = typeof merged.microsoft.apiKey === "string" ? merged.microsoft.apiKey.trim() : "";
-    merged.microsoft.region = typeof merged.microsoft.region === "string" ? merged.microsoft.region.trim() : "";
-    merged.microsoft.useAzure = merged.microsoft.useAzure === true && !!merged.microsoft.apiKey;
+    delete merged.microsoft;
+    merged.azure = merged.azure || {};
+    merged.azure.apiKey = typeof merged.azure.apiKey === "string" ? merged.azure.apiKey.trim() : "";
+    merged.azure.region = typeof merged.azure.region === "string" ? merged.azure.region.trim() : "";
     merged.baidu = merged.baidu || {};
     merged.baidu.appid = typeof merged.baidu.appid === "string" ? merged.baidu.appid.trim() : "";
     merged.baidu.secret = typeof merged.baidu.secret === "string" ? merged.baidu.secret.trim() : "";
+    merged.baidu.plan = ["standard", "advanced", "enterprise"].includes(merged.baidu.plan)
+      ? merged.baidu.plan
+      : "standard";
     delete merged.baidu.optimizeUsage;
     delete merged.baidu.fallback;
     merged.youdao = merged.youdao || {};
@@ -330,7 +336,7 @@
       }
       const [syncData, localData] = await Promise.all([
         storageGet("sync", [STORAGE_KEY, "enabled", "selectedLanguage", "language", "darkMode"]),
-        storageGet("local", LOCAL_STORAGE_KEYS),
+        storageGet("local", LOCAL_STORAGE_KEYS.concat(LOCAL_LEGACY_MICROSOFT_KEYS)),
       ]);
       const migrated = this.migrate(syncData, localData);
       this.settings = normalizeSettings(migrated);
@@ -382,6 +388,9 @@
       });
       // Only written when something changed: sync storage has an hourly write quota.
       await this.persist(this.settings, { silent: true, current: { sync: syncCurrent, local: localCurrent } });
+      if (LOCAL_LEGACY_MICROSOFT_KEYS.some((key) => localData && localData[key])) {
+        await storageRemove("local", LOCAL_LEGACY_MICROSOFT_KEYS);
+      }
       if (
         !this.storageListenerAttached &&
         globalThis.chrome &&
@@ -421,7 +430,7 @@
       const seq = ++this.refreshSeq;
       const [syncData, localData] = await Promise.all([
         storageGet("sync", [STORAGE_KEY, "enabled", "selectedLanguage", "language", "darkMode"]),
-        storageGet("local", LOCAL_STORAGE_KEYS),
+        storageGet("local", LOCAL_STORAGE_KEYS.concat(LOCAL_LEGACY_MICROSOFT_KEYS)),
       ]);
       if (seq !== this.refreshSeq) return this.getSettings();
       this.storedSync = { ...syncData };
@@ -478,7 +487,7 @@
       merged.darkMode = typeof storedV2.darkMode === "boolean" ? storedV2.darkMode : legacyDarkMode;
       const hasServiceList =
         Array.isArray(storedV2.serviceOrder) || Array.isArray(storedV2.enabledServices);
-      if (!hasServiceList) {
+      if (!hasServiceList && Object.keys(storedV2).length > 0) {
         const legacyEngine = typeof storedV2.engine === "string" ? storedV2.engine : "auto";
         const enabled = (LEGACY_ENGINE_CHAINS[legacyEngine] || DEFAULT_ENABLED_SERVICES).slice();
         merged.enabledServices = enabled;
@@ -495,6 +504,47 @@
         merged.optimizeUsage = true;
       }
       delete merged.engine;
+      const legacyMicrosoft = storedV2.microsoft && typeof storedV2.microsoft === "object" ? storedV2.microsoft : {};
+      merged.azure = merged.azure || {};
+      merged.azure.apiKey =
+        (localData && localData[LOCAL_AZURE_KEY]) ||
+        merged.azure.apiKey ||
+        legacyMicrosoft.apiKey ||
+        (localData && localData[LOCAL_MICROSOFT_KEY]) ||
+        "";
+      merged.azure.region =
+        (localData && localData[LOCAL_AZURE_REGION]) ||
+        merged.azure.region ||
+        legacyMicrosoft.region ||
+        (localData && localData[LOCAL_MICROSOFT_REGION]) ||
+        "";
+      delete merged.microsoft;
+      if (legacyMicrosoft.useAzure === true && String(merged.azure.apiKey || "").trim()) {
+        const order = Array.isArray(merged.serviceOrder) ? merged.serviceOrder.slice() : SERVICE_IDS.slice();
+        const microsoftIndex = order.indexOf("microsoft");
+        const azureIndex = order.indexOf("azure");
+        if (microsoftIndex >= 0 && (azureIndex < 0 || azureIndex > microsoftIndex)) {
+          if (azureIndex >= 0) order.splice(azureIndex, 1);
+          const targetIndex = order.indexOf("microsoft");
+          if (targetIndex >= 0) order.splice(targetIndex, 0, "azure");
+          else order.unshift("azure");
+        } else if (azureIndex < 0) {
+          order.unshift("azure");
+        }
+        const enabled = Array.isArray(merged.enabledServices) ? merged.enabledServices.slice() : DEFAULT_ENABLED_SERVICES.slice();
+        const enabledMicrosoftIndex = enabled.indexOf("microsoft");
+        const enabledAzureIndex = enabled.indexOf("azure");
+        if (enabledMicrosoftIndex >= 0 && (enabledAzureIndex < 0 || enabledAzureIndex > enabledMicrosoftIndex)) {
+          if (enabledAzureIndex >= 0) enabled.splice(enabledAzureIndex, 1);
+          const targetIndex = enabled.indexOf("microsoft");
+          if (targetIndex >= 0) enabled.splice(targetIndex, 0, "azure");
+          else enabled.unshift("azure");
+        } else if (enabledAzureIndex < 0) {
+          enabled.unshift("azure");
+        }
+        merged.serviceOrder = order;
+        merged.enabledServices = enabled;
+      }
       if (!Object.prototype.hasOwnProperty.call(storedV2, "areas") || !Object.prototype.hasOwnProperty.call(storedV2.areas, "creatorPages")) {
         merged.areas = merged.areas || {};
         merged.areas.creatorPages = true;
@@ -522,11 +572,6 @@
       delete merged.deepl.fallbackToGoogle;
       delete merged.deepl.fallbackToMicrosoft;
       merged.deepl.apiKey = (localData && localData[LOCAL_DEEPL_KEY]) || merged.deepl.apiKey || "";
-      merged.microsoft = merged.microsoft || {};
-      merged.microsoft.apiKey =
-        (localData && localData[LOCAL_MICROSOFT_KEY]) || merged.microsoft.apiKey || "";
-      merged.microsoft.region =
-        (localData && localData[LOCAL_MICROSOFT_REGION]) || merged.microsoft.region || "";
       merged.baidu = merged.baidu || {};
       merged.baidu.appid = (localData && localData[LOCAL_BAIDU_APPID]) || merged.baidu.appid || "";
       merged.baidu.secret = (localData && localData[LOCAL_BAIDU_SECRET]) || merged.baidu.secret || "";
@@ -565,9 +610,9 @@
     stripCredentialFields(settings) {
       const safe = deepClone(settings);
       if (safe.deepl) delete safe.deepl.apiKey;
-      if (safe.microsoft) {
-        delete safe.microsoft.apiKey;
-        delete safe.microsoft.region;
+      if (safe.azure) {
+        delete safe.azure.apiKey;
+        delete safe.azure.region;
       }
       if (safe.baidu) {
         delete safe.baidu.appid;
@@ -588,8 +633,11 @@
       if (!settings || typeof settings !== "object") return false;
       const fields = [
         ["deepl", "apiKey"],
+        ["azure", "apiKey"],
+        ["azure", "region"],
         ["microsoft", "apiKey"],
         ["microsoft", "region"],
+        ["microsoft", "useAzure"],
         ["baidu", "appid"],
         ["baidu", "secret"],
         ["youdao", "appKey"],
@@ -615,8 +663,8 @@
       const run = async () => {
         const safe = this.stripSyncFields(settings);
       const deeplKey = settings.deepl?.apiKey || "";
-      const microsoftKey = settings.microsoft?.apiKey || "";
-      const microsoftRegion = settings.microsoft?.region || "";
+      const azureKey = settings.azure?.apiKey || "";
+      const azureRegion = settings.azure?.region || "";
       const baiduAppid = settings.baidu?.appid || "";
       const baiduSecret = settings.baidu?.secret || "";
       const youdaoAppKey = settings.youdao?.appKey || "";
@@ -632,8 +680,8 @@
       };
       const localPayload = {
         [LOCAL_DEEPL_KEY]: deeplKey,
-        [LOCAL_MICROSOFT_KEY]: microsoftKey,
-        [LOCAL_MICROSOFT_REGION]: microsoftRegion,
+        [LOCAL_AZURE_KEY]: azureKey,
+        [LOCAL_AZURE_REGION]: azureRegion,
         [LOCAL_BAIDU_APPID]: baiduAppid,
         [LOCAL_BAIDU_SECRET]: baiduSecret,
         [LOCAL_YOUDAO_APPKEY]: youdaoAppKey,

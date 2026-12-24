@@ -84,6 +84,7 @@
       const googleEngine = typeof ROOT.GoogleEngine === "function" ? new ROOT.GoogleEngine() : null;
       const deeplEngine = typeof ROOT.DeepLEngine === "function" ? new ROOT.DeepLEngine() : null;
       const microsoftEngine = typeof ROOT.MicrosoftEngine === "function" ? new ROOT.MicrosoftEngine() : null;
+      const azureEngine = typeof ROOT.AzureEngine === "function" ? new ROOT.AzureEngine() : null;
       const yandexEngine = typeof ROOT.YandexEngine === "function" ? new ROOT.YandexEngine() : null;
       const baiduEngine = typeof ROOT.BaiduEngine === "function" ? new ROOT.BaiduEngine() : null;
       const youdaoEngine = typeof ROOT.YoudaoEngine === "function" ? new ROOT.YoudaoEngine() : null;
@@ -92,6 +93,7 @@
         google: googleEngine,
         deepl: deeplEngine,
         microsoft: microsoftEngine,
+        azure: azureEngine,
         yandex: yandexEngine,
         baidu: baiduEngine,
         youdao: youdaoEngine,
@@ -776,6 +778,9 @@
         if (name === "deepl") {
           return !!(settings.deepl && settings.deepl.apiKey && settings.deepl.apiKey.trim());
         }
+        if (name === "azure") {
+          return !!(settings.azure && settings.azure.apiKey && settings.azure.apiKey.trim());
+        }
         if (name === "baidu") {
           return !!(settings.baidu && settings.baidu.appid && settings.baidu.appid.trim() &&
             settings.baidu.secret && settings.baidu.secret.trim());
@@ -816,6 +821,10 @@
     batchItemLimit() {
       const name = this.settings ? this.resolveEngine(this.settings, null) : null;
       const engine = name && this.engines[name];
+      if (engine && typeof engine.batchLimits === "function") {
+        const limits = engine.batchLimits(this.buildEngineOptions(name, {}));
+        if (limits && limits.maxItems > 0) return limits.maxItems;
+      }
       return (engine && engine.maxItemsPerRequest) || 25;
     }
 
@@ -1131,14 +1140,22 @@
       await this.sendCacheMessage({ type: "bte:cacheClear" });
     }
 
-    buildBatches(items, engine) {
-      const maxItems = engine?.maxItemsPerRequest || 25;
-      const maxChars = engine?.maxCharsPerRequest || 4000;
+    buildBatches(items, engine, options) {
+      const limits =
+        engine && typeof engine.batchLimits === "function"
+          ? engine.batchLimits(options || {})
+          : { maxItems: engine?.maxItemsPerRequest || 25, maxChars: engine?.maxCharsPerRequest || 4000 };
+      const maxItems = limits?.maxItems > 0 ? limits.maxItems : 25;
+      const maxChars = limits?.maxChars > 0 ? limits.maxChars : 4000;
+      const measure =
+        engine && typeof engine.measureBatchUnit === "function"
+          ? (text) => engine.measureBatchUnit(text, options || {})
+          : (text) => String(text || "").length;
       const batches = [];
       let current = [];
       let chars = 0;
       items.forEach((item) => {
-        const add = item.text.length;
+        const add = measure(item.text);
         if (current.length > 0 && (current.length >= maxItems || chars + add > maxChars)) {
           batches.push(current);
           current = [];
@@ -1153,26 +1170,22 @@
       return batches;
     }
 
-    async callEngine(engineName, texts, options) {
-      const engine = this.engines[engineName];
-      if (!engine) {
-        return new Array(texts.length).fill(null);
-      }
+    buildEngineOptions(engineName, options) {
       const engineOptions = {
-        sourceLanguage: options.sourceLanguage || "auto",
-        targetLanguage: options.targetLanguage || "en",
-        priority: options.priority,
+        sourceLanguage: options?.sourceLanguage || "auto",
+        targetLanguage: options?.targetLanguage || "en",
+        priority: options?.priority,
       };
       if (engineName === "deepl") {
-        engineOptions.deeplApiKey = this.settings.deepl.apiKey;
-        engineOptions.endpointMode = this.settings.deepl.endpointMode;
-      } else if (engineName === "microsoft") {
-        engineOptions.microsoftApiKey = this.settings.microsoft?.apiKey || "";
-        engineOptions.microsoftRegion = this.settings.microsoft?.region || "";
-        engineOptions.microsoftUseAzure = this.settings.microsoft?.useAzure !== false;
+        engineOptions.deeplApiKey = this.settings.deepl?.apiKey || "";
+        engineOptions.endpointMode = this.settings.deepl?.endpointMode || "auto";
+      } else if (engineName === "azure") {
+        engineOptions.azureApiKey = this.settings.azure?.apiKey || "";
+        engineOptions.azureRegion = this.settings.azure?.region || "";
       } else if (engineName === "baidu") {
         engineOptions.baiduAppid = this.settings.baidu?.appid || "";
         engineOptions.baiduSecret = this.settings.baidu?.secret || "";
+        engineOptions.baiduPlan = this.settings.baidu?.plan || "standard";
       } else if (engineName === "youdao") {
         engineOptions.youdaoAppKey = this.settings.youdao?.appKey || "";
         engineOptions.youdaoAppSecret = this.settings.youdao?.appSecret || "";
@@ -1180,6 +1193,15 @@
         engineOptions.papagoClientId = this.settings.papago?.clientId || "";
         engineOptions.papagoClientSecret = this.settings.papago?.clientSecret || "";
       }
+      return engineOptions;
+    }
+
+    async callEngine(engineName, texts, options) {
+      const engine = this.engines[engineName];
+      if (!engine) {
+        return new Array(texts.length).fill(null);
+      }
+      const engineOptions = this.buildEngineOptions(engineName, options);
       const output = await engine.translate(texts, engineOptions);
       if (!Array.isArray(output)) {
         return new Array(texts.length).fill(null);
@@ -1592,7 +1614,12 @@
       });
 
       const engine = this.engines[primaryEngine];
-      const batches = this.buildBatches(newItems, engine);
+      const batchOptions = this.buildEngineOptions(primaryEngine, {
+        targetLanguage,
+        sourceLanguage,
+        priority: options?.priority,
+      });
+      const batches = this.buildBatches(newItems, engine, batchOptions);
       const tasks = batches.map((batch) => async () => {
         const batchTexts = batch.map((item) => item.text);
         let translatedBatch = new Array(batch.length).fill(null);
@@ -1718,7 +1745,7 @@
           });
         });
       });
-      const concurrency = primaryEngine === "deepl" ? 2 : this.maxConcurrentBatches;
+      const concurrency = this.batchConcurrencyFor(primaryEngine, engine);
       await this.runWithConcurrency(tasks, concurrency);
       this._adaptConcurrency();
 
@@ -1726,6 +1753,16 @@
         await Promise.all(waits);
       }
       return results;
+    }
+
+    batchConcurrencyFor(_engineName, engine) {
+      const base =
+        engine && engine.baseMaxConcurrent > 0
+          ? engine.baseMaxConcurrent
+          : engine && engine.maxConcurrent > 0
+            ? engine.maxConcurrent
+            : this.maxConcurrentBatches;
+      return Math.max(1, Math.min(this.maxConcurrentBatches, base));
     }
 
     _recordBatchDuration(ms) {

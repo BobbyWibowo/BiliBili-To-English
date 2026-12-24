@@ -11,12 +11,12 @@ Translate BiliBili into English (or another language) right on the page, in real
 🇨🇳 <a href="./README.zh-CN.md">简体中文</a> | 🇷🇺 <a href="./README.ru.md">Русский</a> | 🇺🇸 English
 </p>
 
-> [!NOTE] 
+> [!NOTE]
 > **Update: October 27, 2026**
-> 
-> **Bilibili has released an official global version** with built-in auto-translation for English and other languages. 
-> 
-> You can access it directly at [bilibili.com/en](https://bilibili.com/en). As of right now, it is highly unlikely that this extension will still be needed. While development might resume in the future if requirements change, it is currently **no longer maintained or necessary**. Thank you for all your support!
+>
+> **Bilibili has released an official global version** with built-in auto-translation for English and other languages. You can access it directly at [bilibili.com/en](https://bilibili.com/en).
+>
+> **This fork remains maintained.** The upstream project originally marked the extension as unmaintained after Bilibili's global launch, but this fork continues to be developed and maintained for users who want its additional translation features, settings, and customizations. If Bilibili's built-in translations already meet your needs, feel free to use the official site; otherwise, this extension is still available and maintained here.
 
 
 
@@ -86,7 +86,7 @@ Browser extension that translates the BiliBili interface, comments, video titles
 - Comment area translation — read without leaving the page
 - Bilingual mode, shows the original Chinese next to the translation
 - Dates and "x minutes ago" shown in your language
-- Google, Microsoft, Yandex, DeepL, Baidu, Youdao and Papago (the last four need your own API key)
+- Google, Microsoft Translator (Web), Yandex, Azure AI Translator, DeepL, Baidu, Youdao and Papago (paid services need your own API key)
 - Alt+Shift+Y to turn translation on/off
 - Popup language picker with flag icons, accessible from the toolbar
 - Language preference remembered automatically
@@ -112,7 +112,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to add another.
 
 ## How it works
 
-The extension uses a local dictionary for frequent BiliBili terms. If a term isn’t found, it sends the text to an online translation API (Google, Microsoft, DeepL and others). If one doesn't work it tries another. The page updates in real time — no reload required.
+The extension uses a local dictionary for frequent BiliBili terms. If a term isn’t found, it sends the text to an online translation API (Google, Microsoft Translator (Web), Yandex, Azure AI Translator, DeepL and others). Enabled services are tried in the order shown in the service list, with lower enabled services acting as fallbacks. The page updates in real time — no reload required.
 
 ---
 

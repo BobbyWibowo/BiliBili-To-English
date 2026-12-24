@@ -90,6 +90,8 @@
       this.minIntervalMs = 120;
       this.maxIntervalMs = 2000;
       this.consecutiveFailures = 0;
+      this.baseMaxConcurrent = 4;
+      this.groupConcurrency = 2;
       this.lastRequestAt = 0;
       this.authToken = "";
       this.authExpiresAt = 0;
@@ -104,7 +106,7 @@
       this.lastError = null;
     }
 
-    async ensureBingTokens(force) {
+    async ensureBingTokens(force, priority) {
       if (!force && this.bing.ig && this.bing.token && Date.now() - this.bing.at < BING_TOKEN_TTL_MS) {
         return this.bing;
       }
@@ -118,7 +120,7 @@
             return this.bing;
           }
         }
-        const res = await this.request(BING_HOME, { method: "GET", credentials: "omit" });
+        const res = await this.requestScheduled(BING_HOME, { method: "GET", credentials: "omit" }, priority);
         const html = String(res.text || "");
         const ig = (html.match(/IG:"([A-Za-z0-9]+)"/) || [])[1] || "";
         const abuse = html.match(/params_AbusePreventionHelper\s*=\s*\[([0-9]+),\s*"([^"]+)"/);
@@ -135,13 +137,13 @@
       return this.bingPromise;
     }
 
-    async translateWithBingWeb(texts, options) {
+    async translateWithBingWeb(texts, options, priority) {
       const target = this.normalizeTarget(options?.targetLanguage);
       const rawSource = String(options?.sourceLanguage || "").trim();
       const from = !rawSource || rawSource === "auto" || rawSource === "auto-detect"
         ? "zh-Hans"
         : (rawSource.toLowerCase().startsWith("zh") ? "zh-Hans" : rawSource);
-      await this.ensureBingTokens(false);
+      await this.ensureBingTokens(false, priority);
 
       // Built per attempt, so a retry after 205 (expired) uses the new token.
       const buildBody = (value) =>
@@ -153,20 +155,28 @@
         this.bing.count += 1;
         const tokens = this.bing;
         const url = `${tokens.host}ttranslatev3?isVertical=1&IG=${tokens.ig}&IID=${tokens.iid}.${this.bing.count}`;
-        const res = await this.request(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: buildBody(value),
-          credentials: "omit",
-        });
+        const res = await this.requestScheduled(
+          url,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: buildBody(value),
+            credentials: "omit",
+          },
+          priority
+        );
         if (res.status === 429 || res.status === 401) {
-          this.noteRateLimited();
-          throw Object.assign(new Error(`Bing rate limited (${res.status})`), { status: res.status });
+          const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(res.retryAfter) : 0;
+          this.noteRateLimited(retryAfterMs);
+          throw Object.assign(new Error(`Bing rate limited (${res.status})`), {
+            status: res.status,
+            retryAfter: res.retryAfter || "",
+          });
         }
         const payload = parseJsonSafe(res.text);
         const statusCode = payload?.StatusCode || payload?.statusCode || 200;
         if (statusCode === 205 && !retried) {
-          await this.ensureBingTokens(true);
+          await this.ensureBingTokens(true, priority);
           return post(value, true);
         }
         if (!Array.isArray(payload)) {
@@ -207,8 +217,8 @@
       return out;
     }
 
-    noteRateLimited() {
-      (ROOT.RateGovernor || {}).rateLimited?.(this);
+    noteRateLimited(retryAfterMs) {
+      (ROOT.RateGovernor || {}).rateLimited?.(this, retryAfterMs);
     }
 
     noteSuccess() {
@@ -219,12 +229,20 @@
       return ROOT.RateGovernor.schedule(this, task, priority);
     }
 
-    async fetchEdgeAuthToken() {
+    requestScheduled(url, init, priority) {
+      return this.schedule(() => this.request(url, init), priority);
+    }
+
+    async fetchEdgeAuthToken(priority) {
       if (this.authPromise) return this.authPromise;
-      this.authPromise = this.request(EDGE_AUTH_URL, {
-        method: "GET",
-        credentials: "omit",
-      })
+      this.authPromise = this.requestScheduled(
+        EDGE_AUTH_URL,
+        {
+          method: "GET",
+          credentials: "omit",
+        },
+        priority
+      )
         .then(async (response) => {
           if (!response.ok) {
             throw Object.assign(new Error(`Edge auth failed (${response.status})`), { status: response.status });
@@ -278,6 +296,7 @@
           status: Number(bgResult.status || 0),
           statusText: String(bgResult.statusText || ""),
           text: String(bgResult.text || ""),
+          retryAfter: String(bgResult.retryAfter || ""),
         };
       } catch (_error) {
         const response = await fetch(url, init);
@@ -287,11 +306,12 @@
           status: response.status,
           statusText: response.statusText,
           text,
+          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
         };
       }
     }
 
-    async ensureToken(force) {
+    async ensureToken(force, priority) {
       const skewMs = 60 * 1000;
       if (!force && this.authToken && Date.now() + skewMs < this.authExpiresAt) {
         return this.authToken;
@@ -306,7 +326,7 @@
       if (Date.now() < this.authFailedUntil) {
         throw Object.assign(new Error("Edge auth temporarily unavailable"), { status: 503 });
       }
-      return this.fetchEdgeAuthToken();
+      return this.fetchEdgeAuthToken(priority);
     }
 
     normalizeTarget(targetLanguage) {
@@ -336,85 +356,68 @@
       return `${API_URL}?${query.toString()}`;
     }
 
-    async performTranslateRequest(url, body, headers) {
-      const response = await this.request(url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-      });
+    async performTranslateRequest(url, body, headers, priority) {
+      const response = await this.requestScheduled(
+        url,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+        },
+        priority
+      );
       const payload = parseJsonSafe(response.text);
       if (!response.ok) {
         const code = response.status;
-        if (code === 429 || code === 503) this.noteRateLimited();
+        if (code === 429 || code === 503 || code === 500) {
+          const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(response.retryAfter) : 0;
+          this.noteRateLimited(retryAfterMs);
+        }
         const reason = payload?.error?.message || response.statusText || "request failed";
         throw Object.assign(new Error(`Microsoft translation failed (${code}): ${reason}`), {
           status: code,
           payload,
+          retryAfter: response.retryAfter || "",
         });
       }
       this.noteSuccess();
       return Array.isArray(payload) ? payload : [];
     }
 
-    async translateWithAzure(texts, options) {
-      const key = String(options?.microsoftApiKey || "").trim();
-      if (!key) {
-        throw new Error("Azure key is missing");
-      }
-      const region = String(options?.microsoftRegion || "").trim();
-      const url = this.buildUrl(options?.targetLanguage, options?.sourceLanguage);
-      const headers = {
-        "Content-Type": "application/json",
-        "Ocp-Apim-Subscription-Key": key,
-      };
-      if (region) {
-        headers["Ocp-Apim-Subscription-Region"] = region;
-      }
-      const body = texts.map((text) => ({ Text: text }));
-      const payload = await this.performTranslateRequest(url, body, headers);
-      return payload.map((row, index) => this.sanitizeOutput(row?.translations?.[0]?.text, texts[index]));
-    }
-
-    async translateWithEdgeToken(texts, options) {
-      const token = await this.ensureToken();
+    async translateWithEdgeToken(texts, options, priority) {
+      const token = await this.ensureToken(false, priority);
       const url = this.buildUrl(options?.targetLanguage, options?.sourceLanguage);
       const headers = {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       };
-      const body = texts.map((text) => ({ Text: text }));
+      const body = texts.map((text) => ({ text }));
       try {
-        const payload = await this.performTranslateRequest(url, body, headers);
+        const payload = await this.performTranslateRequest(url, body, headers, priority);
         return payload.map((row, index) => this.sanitizeOutput(row?.translations?.[0]?.text, texts[index]));
       } catch (error) {
         if (error?.status === 401 || error?.status === 403) {
           this.authToken = "";
           this.authExpiresAt = 0;
-          const renewed = await this.ensureToken(true);
+          const renewed = await this.ensureToken(true, priority);
           headers.Authorization = `Bearer ${renewed}`;
-          const retryPayload = await this.performTranslateRequest(url, body, headers);
+          const retryPayload = await this.performTranslateRequest(url, body, headers, priority);
           return retryPayload.map((row, index) => this.sanitizeOutput(row?.translations?.[0]?.text, texts[index]));
         }
         throw error;
       }
     }
 
+    batchLimits() {
+      return { maxItems: this.maxItemsPerRequest, maxChars: this.maxCharsPerRequest };
+    }
+
+    measureBatchUnit(text) {
+      return String(text || "").length;
+    }
+
     buildGroups(texts) {
-      const groups = [];
-      let current = [];
-      let charCount = 0;
-      texts.forEach((text) => {
-        const addition = text.length;
-        if (current.length > 0 && (current.length >= this.maxItemsPerRequest || charCount + addition > this.maxCharsPerRequest)) {
-          groups.push(current);
-          current = [];
-          charCount = 0;
-        }
-        current.push(text);
-        charCount += addition;
-      });
-      if (current.length) groups.push(current);
-      return groups;
+      return ROOT.buildTextGroups(texts, this.batchLimits(), (text) => this.measureBatchUnit(text));
     }
 
     async translate(texts, options) {
@@ -423,30 +426,23 @@
       if (!safeTexts.some((text) => text.trim())) {
         return new Array(safeTexts.length).fill(null);
       }
-      const priority = options?.priority;
       const groups = this.buildGroups(safeTexts);
-      if (groups.length <= 1) {
-        return this.schedule(() => this.translateChunk(safeTexts, options), priority);
-      }
-      return ROOT.runEngineGroups(groups, (group) =>
-        this.schedule(() => this.translateChunk(group, options), priority)
+      return ROOT.runEngineGroups(
+        groups,
+        (group) => this.translateChunk(group, options),
+        this.groupConcurrency || 1
       );
     }
 
     async translateChunk(safeTexts, options) {
-      if (options?.microsoftUseAzure && String(options?.microsoftApiKey || "").trim()) {
-        try {
-          return await this.translateWithAzure(safeTexts, options);
-        } catch (_azureError) {
-        }
-      }
+      const priority = options?.priority;
       try {
-        const out = await this.translateWithBingWeb(safeTexts, options);
+        const out = await this.translateWithBingWeb(safeTexts, options, priority);
         this.lastError = null;
         return out;
       } catch (bingError) {
         try {
-          return await this.translateWithEdgeToken(safeTexts, options);
+          return await this.translateWithEdgeToken(safeTexts, options, priority);
         } catch (edgeError) {
           this.lastError = "unavailable";
           throw edgeError?.status ? edgeError : bingError;
