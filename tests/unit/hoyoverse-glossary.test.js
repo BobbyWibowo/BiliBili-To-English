@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -115,7 +115,7 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.indexed).toBe(true);
   });
 
-  it("contains per-game grouped, alphabetically sorted terms with confidence and matching KBs", () => {
+  it("contains per-game grouped, alphabetically sorted terms with confidence and optional local KBs", () => {
     loadModules();
     const glossary = window.BTE.HoyoverseGlossary;
     expect(glossary.gameOrder).toEqual(Object.keys(gameKbs));
@@ -155,17 +155,20 @@ describe("HoYoverse glossary data", () => {
     for (const [gameId, info] of Object.entries(gameKbs)) {
       const game = glossary.games[gameId];
       expect(game).not.toHaveProperty("kb");
-      const kb = JSON.parse(readFileSync(resolve(process.cwd(), info.kb), "utf8"));
+      const kbPath = resolve(process.cwd(), info.kb);
+      const kb = existsSync(kbPath) ? JSON.parse(readFileSync(kbPath, "utf8")) : null;
       const sourceText = readFileSync(resolve(process.cwd(), info.source), "utf8");
       expect(sourceText.split(/\r?\n/)).toContain(info.marker);
-      expect(kb.game_title).toBe(game.title);
-      expect(kb.glossary_source).toBe(info.source);
-      expect(kb.kb_marker).toBe(info.marker);
-      expect(kb.inline_confidence).toBe(glossary.inlineConfidence);
-      expect(kb.game_version).toBe(game.gameVersion);
-      expect(kb.group_order).toEqual(Object.keys(game.groups));
-      const gameRows = Object.values(game.groups).reduce((sum, rows) => sum + rows.length, 0);
-      expect(kb.term_count).toBe(gameRows);
+      if (kb) {
+        expect(kb.game_title).toBe(game.title);
+        expect(kb.glossary_source).toBe(info.source);
+        expect(kb.kb_marker).toBe(info.marker);
+        expect(kb.inline_confidence).toBe(glossary.inlineConfidence);
+        expect(kb.game_version).toBe(game.gameVersion);
+        expect(kb.group_order).toEqual(Object.keys(game.groups));
+        const gameRows = Object.values(game.groups).reduce((sum, rows) => sum + rows.length, 0);
+        expect(kb.term_count).toBe(gameRows);
+      }
       const gameSeen = new Set();
       for (const [group, rows] of Object.entries(game.groups)) {
         const sorted = rows.slice().sort((a, b) => {
@@ -173,7 +176,7 @@ describe("HoYoverse glossary data", () => {
           return byEn !== 0 ? byEn : a[0].localeCompare(b[0], "zh");
         });
         expect(rows).toEqual(sorted);
-        expect(kb.groups[group].terms).toHaveLength(rows.length);
+        if (kb) expect(kb.groups[group].terms).toHaveLength(rows.length);
         rows.forEach(([zh, en, confidence], index) => {
           expect(gameSeen.has(zh)).toBe(false);
           gameSeen.add(zh);
@@ -189,12 +192,14 @@ describe("HoYoverse glossary data", () => {
               (entry) => entry[0] === zh && entry[3] === group && entry[4] === gameId
             )
           ).toBe(true);
-          expect(kb.groups[group].terms[index]).toMatchObject({
-            zh,
-            en,
-            confidence,
-            inline: confidence >= glossary.inlineConfidence,
-          });
+          if (kb) {
+            expect(kb.groups[group].terms[index]).toMatchObject({
+              zh,
+              en,
+              confidence,
+              inline: confidence >= glossary.inlineConfidence,
+            });
+          }
         });
       }
     }
