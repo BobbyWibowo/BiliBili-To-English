@@ -23,30 +23,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     enableLabel: document.getElementById("enableLabel"),
     bilingualBtn: document.getElementById("bilingualBtn"),
     languageSelect: document.getElementById("languageSelect"),
-    engineSelect: document.getElementById("engineSelect"),
-    engineIcon: document.getElementById("engineIcon"),
+    serviceList: document.getElementById("serviceList"),
     engineStatus: document.getElementById("engineStatus"),
-    deeplMenuRow: document.getElementById("deeplMenuRow"),
     deeplKey: document.getElementById("deeplKey"),
     deeplEndpoint: document.getElementById("deeplEndpoint"),
-    deeplFallbackGoogle: document.getElementById("deeplFallbackGoogle"),
-    deeplFallback: document.getElementById("deeplFallback"),
-    deeplOptimize: document.getElementById("deeplOptimize"),
-    baiduMenuRow: document.getElementById("baiduMenuRow"),
+    optimizeUsage: document.getElementById("optimizeUsage"),
     baiduAppid: document.getElementById("baiduAppid"),
     baiduSecret: document.getElementById("baiduSecret"),
-    baiduOptimize: document.getElementById("baiduOptimize"),
-    baiduFallback: document.getElementById("baiduFallback"),
-    youdaoMenuRow: document.getElementById("youdaoMenuRow"),
     youdaoAppKey: document.getElementById("youdaoAppKey"),
     youdaoAppSecret: document.getElementById("youdaoAppSecret"),
-    youdaoOptimize: document.getElementById("youdaoOptimize"),
-    youdaoFallback: document.getElementById("youdaoFallback"),
-    papagoMenuRow: document.getElementById("papagoMenuRow"),
     papagoClientId: document.getElementById("papagoClientId"),
     papagoClientSecret: document.getElementById("papagoClientSecret"),
-    papagoOptimize: document.getElementById("papagoOptimize"),
-    papagoFallback: document.getElementById("papagoFallback"),
     cacheCount: document.getElementById("cacheCount"),
     cacheSize: document.getElementById("cacheSize"),
     aboutVersion: document.getElementById("aboutVersion"),
@@ -95,9 +82,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.appVersion.textContent = `v${localVersion}`;
 
   const BILINGUAL_AREAS = ["page", "comments", "dynamic", "danmaku", "captions"];
+  const SERVICE_IDS = ["google", "microsoft", "yandex", "deepl", "baidu", "youdao", "papago"];
   const ENGINE_ICONS = {
-    auto:
-      '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#2f3540"/><path d="M4.5 12h3.2M7.7 12c2 0 2.2-4 4.3-4M7.7 12c2 0 2.2 4 4.3 4M7.7 12h4.3" fill="none" stroke="#8fa6ff" stroke-width="1.5" stroke-linecap="round"/><circle cx="15.6" cy="8" r="2" fill="#8fa6ff"/><circle cx="15.6" cy="12" r="2" fill="#8fa6ff" opacity=".6"/><circle cx="15.6" cy="16" r="2" fill="#8fa6ff" opacity=".35"/></svg>',
     google:
       '<svg viewBox="0 0 48 48" width="16" height="16"><path fill="#4285F4" d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z"/><path fill="#34A853" d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.69 28.18C11.25 26.86 11 25.45 11 24s.25-2.86.69-4.18v-5.7H4.34C2.85 17.09 2 20.45 2 24s.85 6.91 2.34 9.88l7.35-5.7z"/><path fill="#EA4335" d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7c1.73-5.2 6.58-9.07 12.31-9.07z"/></svg>',
     microsoft:
@@ -130,17 +116,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     el.replaceChildren(document.importNode(svg, true));
   }
 
-  function setEngineIcon(engine) {
-    if (!els.engineIcon) return;
-    setIcon(els.engineIcon, ENGINE_ICONS[engine] || ENGINE_ICONS.google);
-  }
-
   const ENGINE_I18N_KEY = {
-    auto: "svcAuto", google: "svcGoogle", microsoft: "svcMicrosoft", yandex: "svcYandex",
+    google: "svcGoogle", microsoft: "svcMicrosoft", yandex: "svcYandex",
     baidu: "svcBaidu", youdao: "svcYoudao", papago: "svcPapago", deepl: "svcDeepL",
   };
   const ENGINE_FALLBACK_NAME = {
-    auto: "Auto", google: "Google Translate", microsoft: "Microsoft Translator",
+    google: "Google Translate", microsoft: "Microsoft Translator",
     yandex: "Yandex Translate", baidu: "Baidu Translate", youdao: "Youdao Translate",
     papago: "Naver Papago", deepl: "DeepL",
   };
@@ -274,28 +255,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
   }
 
-  let engineDropdown = null;
   let languageDropdown = null;
-
-  function buildEngineDropdown() {
-    if (!els.engineSelect) return;
-    Array.from(els.engineSelect.options).forEach((opt) => {
-      opt.textContent = engineName(opt.value);
-    });
-    const items = Array.from(els.engineSelect.options).map((opt) => ({
-      value: opt.value, label: engineName(opt.value), iconHtml: ENGINE_ICONS[opt.value] || "",
-    }));
-    engineDropdown = createIconDropdown(
-      { dd: "engineDropdown", btn: "engineDropdownBtn", list: "engineDropdownList", name: "engineDropdownName", icon: "engineIcon" },
-      items,
-      (value) => {
-        if (els.engineSelect.value !== value) {
-          els.engineSelect.value = value;
-          els.engineSelect.dispatchEvent(new Event("change"));
-        }
-      }
-    );
-  }
 
   function buildLanguageDropdown() {
     if (!els.languageSelect || !window.languageManager) return;
@@ -313,11 +273,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       }
     );
-  }
-
-  function setEngineDropdown(engine) {
-    setEngineIcon(engine);
-    if (engineDropdown) engineDropdown.setValue(engine);
   }
 
   function setLanguageDropdown(code) {
@@ -349,11 +304,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   function updateEngineStatusLine() {
     const el = els.engineStatus;
     if (!el) return;
-    const engine = (settings && settings.engine) || "google";
-    ["deepl", "baidu", "youdao", "papago"].forEach((name) => {
-      const badge = document.getElementById(`${name}Needs`);
-      if (badge) badge.classList.toggle("show", engineNeedsSetup(name));
-    });
+    const enabled =
+      Array.isArray(settings?.enabledServices) && settings.enabledServices.length
+        ? settings.enabledServices
+        : ["google"];
+    const engine = enabled[0] || "google";
     if (engineNeedsSetup(engine)) {
       const name = engineName(engine);
       el.textContent = (I18N.svcNeedsKeyShort
@@ -404,9 +359,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (signature === shownErrorSignature) return;
     shownErrorSignature = signature;
     const name = engineName(status.selected) || "Translation";
-    const autoBtn = document.getElementById("errModalAuto");
-    const onAuto = ((settings && settings.engine) || "auto") === "auto";
-    if (autoBtn) autoBtn.style.display = onAuto ? "none" : "";
     showErrorModal(
       I18N.errTitle || "Translation problem",
       `${name} ${engineReasonText(status.reason)}.`,
@@ -673,12 +625,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (v) el.setAttribute("aria-label", v);
     });
     buildBilingualSelects();
-    buildEngineDropdown();
     els.appVersion.textContent = versionLabel(localVersion);
     if (els.verNew && latestVersionTag) els.verNew.textContent = versionLabel(latestVersionTag);
     if (els.cacheSize) renderCacheUsage();
     if (els.installSource) els.installSource.textContent = installSourceLabel();
-    if (settings) setEngineDropdown(settings.engine || "auto");
     if (lastReleaseTag) applyUpdateUI(lastReleaseTag);
     else if (updateStatusKey) setUpdateStatus(updateStatusKey);
     if (document.documentElement) document.documentElement.lang = lang || "en";
@@ -749,6 +699,133 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  async function persistServiceList(hint) {
+    if (!els.serviceList || applying) return;
+    const items = Array.from(els.serviceList.querySelectorAll(".service-item"));
+    const order = items.map((item) => item.dataset.service).filter(Boolean);
+    const enabled = items
+      .filter((item) => item.querySelector(".service-checkbox")?.checked)
+      .map((item) => item.dataset.service)
+      .filter(Boolean);
+    if (!enabled.length) {
+      render(settings);
+      showHint(I18N.serviceRequired || "Keep at least one service enabled.");
+      return;
+    }
+    const currentOrder = Array.isArray(settings?.serviceOrder) ? settings.serviceOrder : [];
+    const currentEnabled = Array.isArray(settings?.enabledServices) ? settings.enabledServices : [];
+    if (order.join("\u0000") === currentOrder.join("\u0000") &&
+      enabled.join("\u0000") === currentEnabled.join("\u0000")) {
+      return;
+    }
+    await persist({ serviceOrder: order, enabledServices: enabled }, hint || I18N.hintSaved || "Saved");
+  }
+
+  let draggedService = null;
+
+  function renderServiceList() {
+    if (!els.serviceList) return;
+    const order = Array.isArray(settings?.serviceOrder) && settings.serviceOrder.length
+      ? settings.serviceOrder
+      : SERVICE_IDS.slice();
+    const enabled = new Set(Array.isArray(settings?.enabledServices) ? settings.enabledServices : []);
+    els.serviceList.innerHTML = "";
+    order.forEach((serviceId) => {
+      if (!ENGINE_ICONS[serviceId]) return;
+      const name = engineName(serviceId);
+      const item = document.createElement("li");
+      item.className = "service-item";
+      item.dataset.service = serviceId;
+      item.draggable = true;
+      item.classList.toggle("enabled", enabled.has(serviceId));
+
+      const handle = document.createElement("span");
+      handle.className = "service-handle";
+      handle.tabIndex = 0;
+      handle.setAttribute("role", "button");
+      handle.setAttribute("aria-label", (I18N.serviceReorder || "Drag to reorder {name}").replace("{name}", name));
+      handle.title = (I18N.serviceReorder || "Drag to reorder {name}").replace("{name}", name);
+      handle.innerHTML = '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/><circle cx="9" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="9" cy="13" r="1.3"/></svg>';
+      handle.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        const sibling =
+          event.key === "ArrowUp"
+            ? item.previousElementSibling
+            : item.nextElementSibling;
+        if (!sibling) return;
+        event.preventDefault();
+        if (event.key === "ArrowUp") sibling.before(item);
+        else sibling.after(item);
+        persistServiceList();
+        handle.focus();
+      });
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "checkbox service-checkbox";
+      checkbox.id = `serviceCheck-${serviceId}`;
+      checkbox.checked = enabled.has(serviceId);
+      checkbox.setAttribute("aria-label", name);
+      checkbox.addEventListener("change", () => {
+        const anyEnabled = Array.from(els.serviceList.querySelectorAll(".service-checkbox"))
+          .some((box) => box.checked);
+        if (!anyEnabled) {
+          render(settings);
+          showHint(I18N.serviceRequired || "Keep at least one service enabled.");
+          return;
+        }
+        persistServiceList();
+      });
+
+      const icon = document.createElement("span");
+      icon.className = "engine-icon";
+      setIcon(icon, ENGINE_ICONS[serviceId]);
+
+      const label = document.createElement("span");
+      label.className = "service-name";
+      label.textContent = name;
+
+      item.append(handle, checkbox, icon, label);
+      if (engineNeedsSetup(serviceId)) {
+        const badge = document.createElement("span");
+        badge.className = "needs-badge";
+        badge.textContent = I18N.needsKey || "Needs key";
+        item.append(badge);
+      }
+
+      item.addEventListener("dragstart", (event) => {
+        if (event.target?.closest?.(".service-checkbox")) {
+          event.preventDefault();
+          return;
+        }
+        draggedService = { item };
+        item.classList.add("dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          try { event.dataTransfer.setData("text/plain", serviceId); } catch (_error) {}
+        }
+      });
+      item.addEventListener("dragover", (event) => {
+        if (!draggedService || draggedService.item === item) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        const rect = item.getBoundingClientRect();
+        const after = event.clientY > rect.top + rect.height / 2;
+        if (after) item.after(draggedService.item);
+        else item.before(draggedService.item);
+      });
+      item.addEventListener("drop", (event) => {
+        if (draggedService) event.preventDefault();
+      });
+      item.addEventListener("dragend", () => {
+        item.classList.remove("dragging");
+        draggedService = null;
+        persistServiceList();
+      });
+      els.serviceList.appendChild(item);
+    });
+  }
+
   function renderInner(nextSettings) {
     settings = nextSettings;
     applyI18n(settings.targetLanguage || "en");
@@ -759,30 +836,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     els.languageSelect.value = settings.targetLanguage || "en";
     setLanguageDropdown(settings.targetLanguage || "en");
-    els.engineSelect.value = settings.engine || "google";
-    setEngineDropdown(settings.engine || "google");
+    renderServiceList();
     els.deeplKey.value = settings.deepl?.apiKey || "";
     els.deeplEndpoint.value = settings.deepl?.endpointMode || "auto";
-    els.deeplFallbackGoogle.checked = settings.deepl?.fallbackToGoogle !== false;
-    els.deeplFallback.checked = settings.deepl?.fallbackToMicrosoft !== false;
-    els.deeplOptimize.checked = settings.deepl?.optimizeUsage === true;
-    els.deeplMenuRow.style.display = settings.engine === "deepl" ? "flex" : "none";
+    els.optimizeUsage.checked = settings.optimizeUsage === true;
     els.baiduAppid.value = settings.baidu?.appid || "";
     els.baiduSecret.value = settings.baidu?.secret || "";
-    els.baiduOptimize.checked = settings.baidu?.optimizeUsage === true;
-    els.baiduFallback.checked = settings.baidu?.fallback !== false;
-    els.baiduMenuRow.style.display = settings.engine === "baidu" ? "flex" : "none";
     els.youdaoAppKey.value = settings.youdao?.appKey || "";
     els.youdaoAppSecret.value = settings.youdao?.appSecret || "";
-    els.youdaoOptimize.checked = settings.youdao?.optimizeUsage === true;
-    els.youdaoFallback.checked = settings.youdao?.fallback !== false;
-    els.youdaoMenuRow.style.display = settings.engine === "youdao" ? "flex" : "none";
     els.papagoClientId.value = settings.papago?.clientId || "";
     els.papagoClientSecret.value = settings.papago?.clientSecret || "";
-    els.papagoOptimize.checked = settings.papago?.optimizeUsage === true;
-    els.papagoFallback.checked = settings.papago?.fallback !== false;
-    els.papagoMenuRow.style.display = settings.engine === "papago" ? "flex" : "none";
-
     els.bilingualPage.value = settings.bilingual?.page || "off";
     els.bilingualComments.value = settings.bilingual?.comments || "off";
     els.bilingualDynamic.value = settings.bilingual?.dynamic || "off";
@@ -947,7 +1010,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   buildLanguageSelect();
   buildLanguageDropdown();
-  buildEngineDropdown();
   render(settings);
   if (els.aboutVersion) els.aboutVersion.textContent = localVersion;
   if (els.installSource) els.installSource.textContent = detectInstallSource();
@@ -970,42 +1032,38 @@ document.addEventListener("DOMContentLoaded", async () => {
     render(next);
   });
 
+  els.serviceList?.addEventListener("dragover", (event) => {
+    if (!draggedService || draggedService.item === event.target.closest?.(".service-item")) return;
+    const items = Array.from(els.serviceList.querySelectorAll(".service-item"));
+    const last = items[items.length - 1];
+    if (!last || draggedService.item === last) return;
+    const rect = last.getBoundingClientRect();
+    if (event.clientY > rect.bottom) {
+      event.preventDefault();
+      els.serviceList.appendChild(draggedService.item);
+    }
+  });
+
   els.enableBtn.addEventListener("click", () => persist({ enabled: !settings.enabled }));
   els.languageSelect.addEventListener("change", () => {
     const targetLanguage = els.languageSelect.value;
     languageManager.switchLanguage(targetLanguage);
     persist({ targetLanguage });
   });
-  els.engineSelect.addEventListener("change", () => {
-    persist({ engine: els.engineSelect.value });
-  });
   els.deeplEndpoint.addEventListener("change", () => {
     persist({ deepl: { endpointMode: els.deeplEndpoint.value } });
-  });
-  els.deeplFallbackGoogle.addEventListener("change", () => {
-    persist({ deepl: { fallbackToGoogle: els.deeplFallbackGoogle.checked } });
-  });
-  els.deeplFallback.addEventListener("change", () => {
-    persist({ deepl: { fallbackToMicrosoft: els.deeplFallback.checked } });
   });
   els.deeplKey.addEventListener("change", () => {
     persist({ deepl: { apiKey: els.deeplKey.value.trim() } });
   });
-  els.deeplOptimize.addEventListener("change", () => {
-    persist({ deepl: { optimizeUsage: els.deeplOptimize.checked } });
+  els.optimizeUsage.addEventListener("change", () => {
+    persist({ optimizeUsage: els.optimizeUsage.checked });
   });
-
   els.baiduAppid.addEventListener("change", () => {
     persist({ baidu: { appid: els.baiduAppid.value.trim() } });
   });
   els.baiduSecret.addEventListener("change", () => {
     persist({ baidu: { secret: els.baiduSecret.value.trim() } });
-  });
-  els.baiduOptimize.addEventListener("change", () => {
-    persist({ baidu: { optimizeUsage: els.baiduOptimize.checked } });
-  });
-  els.baiduFallback.addEventListener("change", () => {
-    persist({ baidu: { fallback: els.baiduFallback.checked } });
   });
   els.youdaoAppKey.addEventListener("change", () => {
     persist({ youdao: { appKey: els.youdaoAppKey.value.trim() } });
@@ -1013,23 +1071,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.youdaoAppSecret.addEventListener("change", () => {
     persist({ youdao: { appSecret: els.youdaoAppSecret.value.trim() } });
   });
-  els.youdaoOptimize.addEventListener("change", () => {
-    persist({ youdao: { optimizeUsage: els.youdaoOptimize.checked } });
-  });
-  els.youdaoFallback.addEventListener("change", () => {
-    persist({ youdao: { fallback: els.youdaoFallback.checked } });
-  });
   els.papagoClientId.addEventListener("change", () => {
     persist({ papago: { clientId: els.papagoClientId.value.trim() } });
   });
   els.papagoClientSecret.addEventListener("change", () => {
     persist({ papago: { clientSecret: els.papagoClientSecret.value.trim() } });
-  });
-  els.papagoOptimize.addEventListener("change", () => {
-    persist({ papago: { optimizeUsage: els.papagoOptimize.checked } });
-  });
-  els.papagoFallback.addEventListener("change", () => {
-    persist({ papago: { fallback: els.papagoFallback.checked } });
   });
 
   els.bilingualPage.addEventListener("change", () => persist({ bilingual: { page: els.bilingualPage.value } }));
@@ -1129,10 +1175,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     els.updateBanner.classList.remove("show");
   });
   document.getElementById("errModalClose")?.addEventListener("click", closeErrorModal);
-  document.getElementById("errModalAuto")?.addEventListener("click", () => {
-    closeErrorModal();
-    persist({ engine: "auto" });
-  });
   document.getElementById("errModal")?.addEventListener("click", (event) => {
     if (event.target && event.target.id === "errModal") closeErrorModal();
   });

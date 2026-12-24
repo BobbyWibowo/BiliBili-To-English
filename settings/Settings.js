@@ -33,18 +33,28 @@
   const LEGACY_CACHE_MAX_ENTRIES = 2000;
   const LEGACY_CACHE_MAX_BYTES = 4 * 1024 * 1024;
   const PREVIOUS_CACHE_MAX_ENTRIES = 10000;
+  const SERVICE_IDS = ["google", "microsoft", "yandex", "deepl", "baidu", "youdao", "papago"];
+  const DEFAULT_ENABLED_SERVICES = ["google", "microsoft", "yandex"];
+  const LEGACY_ENGINE_CHAINS = {
+    google: ["google", "microsoft", "deepl"],
+    microsoft: ["microsoft", "google", "deepl"],
+    yandex: ["yandex", "microsoft", "google", "deepl"],
+    deepl: ["deepl", "google", "microsoft"],
+    baidu: ["baidu", "youdao", "microsoft", "google"],
+    youdao: ["youdao", "baidu", "microsoft", "google"],
+    papago: ["papago", "microsoft", "google", "deepl"],
+  };
 
   const DEFAULT_SETTINGS = {
     enabled: true,
     targetLanguage: "en",
-    engine: "auto",
+    serviceOrder: SERVICE_IDS.slice(),
+    enabledServices: DEFAULT_ENABLED_SERVICES.slice(),
+    optimizeUsage: false,
     excludeSelectors: [],
     deepl: {
       apiKey: "",
       endpointMode: "auto",
-      fallbackToGoogle: true,
-      fallbackToMicrosoft: true,
-      optimizeUsage: false,
     },
     microsoft: {
       apiKey: "",
@@ -54,20 +64,14 @@
     baidu: {
       appid: "",
       secret: "",
-      optimizeUsage: false,
-      fallback: true,
     },
     youdao: {
       appKey: "",
       appSecret: "",
-      optimizeUsage: false,
-      fallback: true,
     },
     papago: {
       clientId: "",
       clientSecret: "",
-      optimizeUsage: false,
-      fallback: true,
     },
     bilingual: {
       captions: "off",
@@ -140,15 +144,33 @@
     return valid.has(value) ? value : "auto";
   }
 
-  function normalizeEngine(value) {
-    if (value === "auto") return "auto";
-    if (value === "deepl") return "deepl";
-    if (value === "microsoft") return "microsoft";
-    if (value === "yandex") return "yandex";
-    if (value === "baidu") return "baidu";
-    if (value === "youdao") return "youdao";
-    if (value === "papago") return "papago";
-    return "google";
+  function normalizeServiceOrder(value) {
+    const order = [];
+    const seen = new Set();
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item !== "string" || !SERVICE_IDS.includes(item) || seen.has(item)) continue;
+        seen.add(item);
+        order.push(item);
+      }
+    }
+    for (const id of SERVICE_IDS) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      order.push(id);
+    }
+    return order;
+  }
+
+  function normalizeEnabledServices(value, serviceOrder) {
+    const enabled = new Set();
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === "string" && SERVICE_IDS.includes(item)) enabled.add(item);
+      }
+    }
+    const ordered = serviceOrder.filter((id) => enabled.has(id));
+    return ordered.length ? ordered : DEFAULT_ENABLED_SERVICES.slice();
   }
 
   function normalizeLanguage(value) {
@@ -174,14 +196,17 @@
     const merged = deepMerge(deepClone(DEFAULT_SETTINGS), raw || {});
     merged.enabled = merged.enabled !== false;
     merged.targetLanguage = normalizeLanguage(merged.targetLanguage);
-    merged.engine = normalizeEngine(merged.engine);
+    merged.serviceOrder = normalizeServiceOrder(merged.serviceOrder);
+    merged.enabledServices = normalizeEnabledServices(merged.enabledServices, merged.serviceOrder);
+    merged.optimizeUsage = merged.optimizeUsage === true;
+    delete merged.engine;
     merged.excludeSelectors = normalizeExcludeSelectors(merged.excludeSelectors);
     merged.deepl = merged.deepl || {};
     merged.deepl.apiKey = typeof merged.deepl.apiKey === "string" ? merged.deepl.apiKey.trim() : "";
     merged.deepl.endpointMode = normalizeEndpoint(merged.deepl.endpointMode);
-    merged.deepl.fallbackToGoogle = merged.deepl.fallbackToGoogle !== false;
-    merged.deepl.fallbackToMicrosoft = merged.deepl.fallbackToMicrosoft !== false;
-    merged.deepl.optimizeUsage = merged.deepl.optimizeUsage === true;
+    delete merged.deepl.optimizeUsage;
+    delete merged.deepl.fallbackToGoogle;
+    delete merged.deepl.fallbackToMicrosoft;
     merged.microsoft = merged.microsoft || {};
     merged.microsoft.apiKey = typeof merged.microsoft.apiKey === "string" ? merged.microsoft.apiKey.trim() : "";
     merged.microsoft.region = typeof merged.microsoft.region === "string" ? merged.microsoft.region.trim() : "";
@@ -189,18 +214,18 @@
     merged.baidu = merged.baidu || {};
     merged.baidu.appid = typeof merged.baidu.appid === "string" ? merged.baidu.appid.trim() : "";
     merged.baidu.secret = typeof merged.baidu.secret === "string" ? merged.baidu.secret.trim() : "";
-    merged.baidu.optimizeUsage = merged.baidu.optimizeUsage === true;
-    merged.baidu.fallback = merged.baidu.fallback !== false;
+    delete merged.baidu.optimizeUsage;
+    delete merged.baidu.fallback;
     merged.youdao = merged.youdao || {};
     merged.youdao.appKey = typeof merged.youdao.appKey === "string" ? merged.youdao.appKey.trim() : "";
     merged.youdao.appSecret = typeof merged.youdao.appSecret === "string" ? merged.youdao.appSecret.trim() : "";
-    merged.youdao.optimizeUsage = merged.youdao.optimizeUsage === true;
-    merged.youdao.fallback = merged.youdao.fallback !== false;
+    delete merged.youdao.optimizeUsage;
+    delete merged.youdao.fallback;
     merged.papago = merged.papago || {};
     merged.papago.clientId = typeof merged.papago.clientId === "string" ? merged.papago.clientId.trim() : "";
     merged.papago.clientSecret = typeof merged.papago.clientSecret === "string" ? merged.papago.clientSecret.trim() : "";
-    merged.papago.optimizeUsage = merged.papago.optimizeUsage === true;
-    merged.papago.fallback = merged.papago.fallback !== false;
+    delete merged.papago.optimizeUsage;
+    delete merged.papago.fallback;
     merged.bilingual = merged.bilingual || {};
     merged.bilingual.captions = normalizeMode(merged.bilingual.captions);
     merged.bilingual.page = normalizeMode(merged.bilingual.page);
@@ -451,9 +476,26 @@
       merged.enabled = typeof storedV2.enabled === "boolean" ? storedV2.enabled : legacyEnabled;
       merged.targetLanguage = storedV2.targetLanguage || legacyLanguage;
       merged.darkMode = typeof storedV2.darkMode === "boolean" ? storedV2.darkMode : legacyDarkMode;
-      const hasCreatorFlag =
-        !!storedV2.areas && Object.prototype.hasOwnProperty.call(storedV2.areas, "creatorPages");
-      if (!hasCreatorFlag) {
+      const hasServiceList =
+        Array.isArray(storedV2.serviceOrder) || Array.isArray(storedV2.enabledServices);
+      if (!hasServiceList) {
+        const legacyEngine = typeof storedV2.engine === "string" ? storedV2.engine : "auto";
+        const enabled = (LEGACY_ENGINE_CHAINS[legacyEngine] || DEFAULT_ENABLED_SERVICES).slice();
+        merged.enabledServices = enabled;
+        merged.serviceOrder = enabled.concat(SERVICE_IDS.filter((id) => !enabled.includes(id)));
+      }
+      if (storedV2 && typeof storedV2.optimizeUsage === "boolean") {
+        merged.optimizeUsage = storedV2.optimizeUsage;
+      } else if (
+        storedV2 &&
+        ["deepl", "baidu", "youdao", "papago"].some(
+          (service) => storedV2[service] && storedV2[service].optimizeUsage === true
+        )
+      ) {
+        merged.optimizeUsage = true;
+      }
+      delete merged.engine;
+      if (!Object.prototype.hasOwnProperty.call(storedV2, "areas") || !Object.prototype.hasOwnProperty.call(storedV2.areas, "creatorPages")) {
         merged.areas = merged.areas || {};
         merged.areas.creatorPages = true;
       }
@@ -477,16 +519,8 @@
         }
       }
       merged.deepl = merged.deepl || {};
-      const storedDeepl = storedV2 && storedV2.deepl;
-      if (
-        storedDeepl &&
-        typeof storedDeepl === "object" &&
-        !Object.prototype.hasOwnProperty.call(storedDeepl, "fallbackToMicrosoft")
-      ) {
-        const legacyFallback = storedDeepl.fallbackToGoogle !== false;
-        merged.deepl.fallbackToGoogle = legacyFallback;
-        merged.deepl.fallbackToMicrosoft = legacyFallback;
-      }
+      delete merged.deepl.fallbackToGoogle;
+      delete merged.deepl.fallbackToMicrosoft;
       merged.deepl.apiKey = (localData && localData[LOCAL_DEEPL_KEY]) || merged.deepl.apiKey || "";
       merged.microsoft = merged.microsoft || {};
       merged.microsoft.apiKey =
@@ -496,10 +530,12 @@
       merged.baidu = merged.baidu || {};
       merged.baidu.appid = (localData && localData[LOCAL_BAIDU_APPID]) || merged.baidu.appid || "";
       merged.baidu.secret = (localData && localData[LOCAL_BAIDU_SECRET]) || merged.baidu.secret || "";
+      delete merged.baidu.fallback;
       merged.youdao = merged.youdao || {};
       merged.youdao.appKey = (localData && localData[LOCAL_YOUDAO_APPKEY]) || merged.youdao.appKey || "";
       merged.youdao.appSecret =
         (localData && localData[LOCAL_YOUDAO_APPSECRET]) || merged.youdao.appSecret || "";
+      delete merged.youdao.fallback;
       merged.papago = merged.papago || {};
       merged.papago.clientId = (localData && localData[LOCAL_PAPAGO_CLIENTID]) || merged.papago.clientId || "";
       merged.papago.clientSecret =

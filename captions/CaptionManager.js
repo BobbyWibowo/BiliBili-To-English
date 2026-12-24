@@ -524,7 +524,8 @@
         return;
       }
       const langChanged = prev && prev.targetLanguage !== nextSettings.targetLanguage;
-      const engineChanged = prev && prev.engine !== nextSettings.engine;
+      const engineChanged =
+        prev && this.serviceSignature(prev) !== this.serviceSignature(nextSettings);
       const glossaryActive = (settings) =>
         settings?.learn?.hoyoverseGlossary === true &&
         String(settings?.targetLanguage || "en").trim().toLowerCase().split(/[-_]/)[0] === "en";
@@ -567,10 +568,58 @@
       return !!(this.running && this.settings && this.settings.enabled && this.settings.areas.captions);
     }
 
+    serviceIds(settings = this.settings) {
+      if (Array.isArray(settings?.enabledServices) && settings.enabledServices.length) {
+        return settings.enabledServices.filter((id) => typeof id === "string" && id);
+      }
+      if (settings?.engine === "auto") return ["google", "microsoft", "yandex"];
+      if (settings?.engine) return [settings.engine];
+      return ["google"];
+    }
+
+    isServiceConfigured(name, settings = this.settings) {
+      if (name === "google" || name === "microsoft" || name === "yandex") return true;
+      if (name === "deepl") return !!(settings?.deepl?.apiKey && settings.deepl.apiKey.trim());
+      if (name === "baidu") {
+        return !!(
+          settings?.baidu?.appid &&
+          settings.baidu.appid.trim() &&
+          settings.baidu.secret &&
+          settings.baidu.secret.trim()
+        );
+      }
+      if (name === "youdao") {
+        return !!(
+          settings?.youdao?.appKey &&
+          settings.youdao.appKey.trim() &&
+          settings.youdao.appSecret &&
+          settings.youdao.appSecret.trim()
+        );
+      }
+      if (name === "papago") {
+        return !!(
+          settings?.papago?.clientId &&
+          settings.papago.clientId.trim() &&
+          settings.papago.clientSecret &&
+          settings.papago.clientSecret.trim()
+        );
+      }
+      return false;
+    }
+
+    primaryServiceName(settings = this.settings) {
+      const ids = this.serviceIds(settings);
+      return ids.find((id) => this.isServiceConfigured(id, settings)) || ids[0] || "google";
+    }
+
+    serviceSignature(settings = this.settings) {
+      return `${this.serviceIds(settings).join(",")}|${this.primaryServiceName(settings)}`;
+    }
+
     isUsageOptimized() {
-      const engine = this.settings?.engine;
-      const engineConfig = engine ? this.settings?.[engine] : null;
-      return !!(engineConfig && engineConfig.optimizeUsage === true);
+      if (this.settings?.optimizeUsage !== true) return false;
+      const paidServices = ["deepl", "baidu", "youdao", "papago"];
+      return this.serviceIds().some((id) => paidServices.includes(id));
     }
 
     isVideoRoute() {
@@ -1316,10 +1365,10 @@
     }
 
     buildVideoCacheKey(context) {
-      const engine = this.settings?.engine || "google";
+      const serviceKey = this.serviceSignature();
       const lang = this.settings?.targetLanguage || "en";
       const glossary = this.settings?.learn?.hoyoverseGlossary === true ? "glossary-on" : "glossary-off";
-      return `${context.key}::${engine}::${lang}::${this.currentTrackKey()}::${glossary}::${this.cacheEpoch}`;
+      return `${context.key}::${serviceKey}::${lang}::${this.currentTrackKey()}::${glossary}::${this.cacheEpoch}`;
     }
 
     urgentPriority() {

@@ -128,7 +128,7 @@ It needs to read and modify BiliBili pages to replace text. Permission is only a
 A built‑in dictionary plus public translation APIs (Google Translate, etc.). No setup needed.
 
 **Google Translate keeps failing?**  
-Google sometimes blocks you for a while if too much gets translated. Set the service to Auto and it will switch to another one.
+Google sometimes blocks you for a while if too much gets translated. Enable another service in the service list and drag it above or below Google so it can be used as a fallback.
 
 **Is data collected?**  
 No personal data is ever collected. Only the text you translate is sent to the translation API; it isn’t stored or tracked.

@@ -135,7 +135,6 @@
           try { fn(phrase, label); } catch (_error) { }
         });
       }
-      this.engineHealth = {};
       // Failed text waits before it is retried; several callers poll.
       this.failureBackoff = new Map();
       this.FAILURE_BACKOFF_MIN_MS = 5000;
@@ -157,38 +156,6 @@
       if (this.failureBackoff.size > 5000) {
         this.failureBackoff.delete(this.failureBackoff.keys().next().value);
       }
-    }
-
-    _health(name) {
-      if (!this.engineHealth[name]) {
-        this.engineHealth[name] = { ok: 0, fail: 0, avgMs: 0, cooldownUntil: 0 };
-      }
-      return this.engineHealth[name];
-    }
-
-    noteEngineResult(name, succeeded, ms) {
-      const h = this._health(name);
-      if (h.ok + h.fail > 8) {
-        h.ok *= 0.7;
-        h.fail *= 0.7;
-      }
-      if (succeeded) {
-        h.ok += 1;
-        h.cooldownUntil = 0;
-        h.avgMs = h.avgMs ? Math.round(h.avgMs * 0.7 + ms * 0.3) : ms;
-      } else {
-        h.fail += 1;
-        h.cooldownUntil = Date.now() + Math.min(5 * 60 * 1000, 15000 * Math.min(h.fail, 8));
-      }
-    }
-
-    _engineScore(name) {
-      const h = this._health(name);
-      const inCooldown = Date.now() < h.cooldownUntil;
-      const total = h.ok + h.fail;
-      const failRate = total ? h.fail / total : 0;
-      const latency = h.avgMs || 400;
-      return (inCooldown ? 1e6 : 0) + failRate * 1500 + latency;
     }
 
     officialName(normalizedRaw) {
@@ -804,10 +771,7 @@
     }
 
     resolveEngineChain(settings, options) {
-      const selected = (options && options.engine) || settings.engine || "google";
       const chain = [];
-      const deeplFallbackToGoogle = settings?.deepl?.fallbackToGoogle !== false;
-      const deeplFallbackToMicrosoft = settings?.deepl?.fallbackToMicrosoft !== false;
       const isConfigured = (name) => {
         if (name === "deepl") {
           return !!(settings.deepl && settings.deepl.apiKey && settings.deepl.apiKey.trim());
@@ -839,43 +803,13 @@
         return chain;
       }
 
-      if (selected === "auto") {
-        const keyless = ["google", "microsoft", "yandex"]
-          .filter((name) => this.engines[name])
-          .sort((a, b) => this._engineScore(a) - this._engineScore(b));
-        keyless.forEach(add);
-        ["deepl", "baidu", "youdao", "papago"]
-          .filter((name) => this.engines[name] && isConfigured(name))
-          .sort((a, b) => this._engineScore(a) - this._engineScore(b))
-          .forEach(add);
-        return chain;
+      let enabled =
+        settings && Array.isArray(settings.enabledServices) ? settings.enabledServices : [];
+      if (!enabled.length && settings && settings.engine && settings.engine !== "auto") {
+        enabled = [settings.engine];
       }
-
-      add(selected);
-      if (selected === "deepl") {
-        if (deeplFallbackToGoogle) add("google");
-        if (deeplFallbackToMicrosoft) add("microsoft");
-      } else if (selected === "yandex") {
-        add("microsoft");
-        add("google");
-        add("deepl");
-      } else if (selected === "baidu" || selected === "youdao") {
-        if (settings[selected] && settings[selected].fallback !== false) {
-          add(selected === "baidu" ? "youdao" : "baidu");
-          add("microsoft");
-          add("google");
-        }
-      } else if (selected === "papago") {
-        if (settings.papago && settings.papago.fallback !== false) {
-          add("microsoft");
-          add("google");
-          add("deepl");
-        }
-      } else {
-        add(selected === "google" ? "microsoft" : "google");
-        add("microsoft");
-        add("deepl");
-      }
+      if (!enabled.length) enabled = ["google", "microsoft", "yandex"];
+      enabled.forEach(add);
       return chain;
     }
 
@@ -887,16 +821,7 @@
 
     resolveEngine(settings, options) {
       const chain = this.resolveEngineChain(settings, options);
-      if (chain.length) return chain[0];
-      const deeplKey = settings.deepl && settings.deepl.apiKey ? settings.deepl.apiKey.trim() : "";
-      if (deeplKey) return "deepl";
-      if (settings.deepl && settings.deepl.fallbackToGoogle !== false && this.engines.google) {
-        return "google";
-      }
-      if (settings.deepl && settings.deepl.fallbackToMicrosoft !== false && this.engines.microsoft) {
-        return "microsoft";
-      }
-      return null;
+      return chain[0] || null;
     }
 
     isKnownTranslated(text, targetLanguage) {
@@ -1275,15 +1200,8 @@
         const subsetTexts = unresolved.map((idx) => batchTexts[idx]);
         let subsetOut = new Array(subsetTexts.length).fill(null);
         let threwThisEngine = false;
-        const startedAt = Date.now();
         try {
           subsetOut = await this.callEngine(engineName, subsetTexts, { ...options, priority: options.priority });
-          const producedAny = subsetOut.some(Boolean);
-          // All-null without an error means "nothing to translate", which says nothing about the
-          // engine's health, so it must not push the engine into cooldown.
-          if (producedAny || subsetOut.partialFailure) {
-            this.noteEngineResult(engineName, producedAny, Date.now() - startedAt);
-          }
           if (subsetOut.partialFailure) {
             // Some of this engine's requests failed: its nulls are errors, so hand them to the
             // next engine and keep them out of the negative cache.
@@ -1295,7 +1213,6 @@
             lastErrorEngine = engineName;
           }
         } catch (error) {
-          this.noteEngineResult(engineName, false, Date.now() - startedAt);
           threw = true;
           threwThisEngine = true;
           if (!(Number(error?.status) > 0)) threwHard = true;
