@@ -49,17 +49,23 @@ afterEach(() => {
 });
 
 describe("Danmaku cache preflight", () => {
-  it("applies persistent cache hits immediately and leaves misses in the danmaku queue", async () => {
+  it("applies persistent cache hits immediately and starts misses without throttling", async () => {
     let cacheOnlyCalls = 0;
-    const { dom } = createDanmakuDom(async (texts, options) => {
-      if (options.cacheOnly) cacheOnlyCalls += 1;
-      return texts.map((text) =>
-        options.cacheOnly && text === "缓存弹幕"
-          ? { translation: "Cached danmaku", fromCache: true }
-          : { translation: null, fromCache: false }
-      );
+    let resolveMiss = null;
+    const { dom } = createDanmakuDom((texts, options) => {
+      if (options.cacheOnly) {
+        cacheOnlyCalls += 1;
+        return texts.map((text) =>
+          text === "缓存弹幕"
+            ? { translation: "Cached danmaku", fromCache: true }
+            : { translation: null, fromCache: false }
+        );
+      }
+      return new Promise((resolve) => {
+        resolveMiss = () =>
+          resolve(texts.map(() => ({ translation: "Translated danmaku", fromCache: false })));
+      });
     });
-    dom.danmakuSentAt = Date.now();
     const cachedParent = document.createElement("div");
     const cachedNode = document.createTextNode("缓存弹幕");
     cachedParent.appendChild(cachedNode);
@@ -76,31 +82,70 @@ describe("Danmaku cache preflight", () => {
     expect(cacheOnlyCalls).toBe(1);
     expect(cachedNode.nodeValue).toBe("Cached danmaku");
     expect(missNode.nodeValue).toBe("新弹幕");
-    expect(dom.danmakuJobs.map((job) => job.source)).toEqual(["新弹幕"]);
-    if (dom.danmakuTimer) clearTimeout(dom.danmakuTimer);
-    dom.danmakuTimer = null;
-    dom.danmakuJobs = [];
+    expect(dom.danmakuBusy).toBe(true);
+    expect(dom.danmakuJobs).toHaveLength(0);
+    resolveMiss();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(missNode.nodeValue).toBe("Translated danmaku");
+    expect(dom.danmakuBusy).toBe(false);
   });
 
-  it("does not preflight cache lookups when caching is disabled", async () => {
+  it("skips cache preflight and starts the batch immediately when caching is disabled", async () => {
     let calls = 0;
-    const { dom, settings } = createDanmakuDom(async () => {
+    let cacheOnlyCalls = 0;
+    const { dom, settings } = createDanmakuDom(async (texts, options) => {
       calls += 1;
-      return [];
+      if (options.cacheOnly) cacheOnlyCalls += 1;
+      return texts.map(() => ({ translation: "Translated danmaku", fromCache: false }));
     });
     settings.cache.enabled = false;
-    dom.danmakuSentAt = Date.now();
     const parent = document.createElement("div");
     const node = document.createTextNode("新弹幕");
     parent.appendChild(node);
     document.body.appendChild(parent);
     dom.processTextNode(node);
     await dom.processQueuedTranslations();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(calls).toBe(0);
-    expect(dom.danmakuJobs).toHaveLength(1);
-    if (dom.danmakuTimer) clearTimeout(dom.danmakuTimer);
-    dom.danmakuTimer = null;
-    dom.danmakuJobs = [];
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toBe(1);
+    expect(cacheOnlyCalls).toBe(0);
+    expect(node.nodeValue).toBe("Translated danmaku");
+    expect(dom.danmakuJobs).toHaveLength(0);
+  });
+
+  it("retains overflow jobs and pumps the next batch immediately after completion", async () => {
+    const { dom } = createDanmakuDom(async () => []);
+    const batches = [];
+    let releaseFirst = null;
+    dom.runJobs = (batch) => {
+      batches.push(batch.map((job) => job.source));
+      if (batches.length === 1) {
+        return new Promise((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve();
+    };
+    const jobs = [];
+    for (let i = 0; i < 65; i += 1) {
+      const parent = document.createElement("div");
+      const node = document.createTextNode(`弹幕${i}`);
+      parent.appendChild(node);
+      document.body.appendChild(parent);
+      jobs.push({ node, source: `弹幕${i}`, queuedAt: Date.now() });
+    }
+    dom.danmakuJobs = jobs;
+    const started = Date.now();
+    dom.pumpDanmaku();
+    expect(batches[0]).toHaveLength(60);
+    expect(batches[0][0]).toBe("弹幕5");
+    expect(dom.danmakuJobs.map((job) => job.source)).toEqual([
+      "弹幕0", "弹幕1", "弹幕2", "弹幕3", "弹幕4",
+    ]);
+    releaseFirst();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(batches).toHaveLength(2);
+    expect(batches[1]).toEqual(["弹幕0", "弹幕1", "弹幕2", "弹幕3", "弹幕4"]);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(dom.danmakuJobs).toHaveLength(0);
   });
 });

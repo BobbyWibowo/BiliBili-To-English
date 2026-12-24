@@ -6,6 +6,8 @@
   const API_VERSION = "3.0";
   const BING_HOME = "https://www.bing.com/translator";
   const BING_TOKEN_TTL_MS = 8 * 60 * 1000;
+  const BING_THROTTLE_BASE_MS = 60 * 1000;
+  const BING_THROTTLE_MAX_MS = 15 * 60 * 1000;
   // Tokens are shared between tabs for their lifetime.
   const SHARED_TOKENS_KEY = "bteMicrosoftTokensV1";
 
@@ -103,6 +105,11 @@
       this.authFailStreak = 0;
       this.bing = { ig: "", iid: "", token: "", key: "", host: "https://www.bing.com/", at: 0, count: 0 };
       this.bingPromise = null;
+      this.bingCooldownUntil = 0;
+      this.bingThrottleStreak = 0;
+      this.bingThrottleBaseMs = BING_THROTTLE_BASE_MS;
+      this.bingThrottleMaxMs = BING_THROTTLE_MAX_MS;
+      this.bingProbeInFlight = false;
       this.lastError = null;
     }
 
@@ -165,11 +172,19 @@
           },
           priority
         );
-        if (res.status === 429 || res.status === 401) {
+        if (res.status === 401 && !retried) {
+          this.bing.ig = "";
+          this.bing.token = "";
+          this.bing.at = 0;
+          await this.ensureBingTokens(true, priority);
+          return post(value, true);
+        }
+        if (res.status === 429 || res.status === 401 || res.status === 403 || res.status >= 500) {
           const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(res.retryAfter) : 0;
-          this.noteRateLimited(retryAfterMs);
-          throw Object.assign(new Error(`Bing rate limited (${res.status})`), {
+          this.noteBingThrottle(retryAfterMs);
+          throw Object.assign(new Error(`Bing unavailable (${res.status})`), {
             status: res.status,
+            bingThrottled: true,
             retryAfter: res.retryAfter || "",
           });
         }
@@ -180,8 +195,10 @@
           return post(value, true);
         }
         if (!Array.isArray(payload)) {
+          this.noteBingThrottle(0);
           throw Object.assign(new Error(`Bing returned no translation (${res.status || "no response"})`), {
             status: res.status >= 400 ? res.status : 502,
+            bingThrottled: true,
           });
         }
         return payload?.[0]?.translations?.[0]?.text;
@@ -213,7 +230,7 @@
       };
 
       const out = await translateChunkOfTexts(flat, 0);
-      this.noteSuccess();
+      this.noteBingSuccess();
       return out;
     }
 
@@ -223,6 +240,24 @@
 
     noteSuccess() {
       (ROOT.RateGovernor || {}).success?.(this);
+    }
+
+    noteBingThrottle(retryAfterMs) {
+      this.bingProbeInFlight = false;
+      this.bingThrottleStreak = Math.min((this.bingThrottleStreak || 0) + 1, 6);
+      const backoff = Math.min(
+        this.bingThrottleMaxMs,
+        this.bingThrottleBaseMs * Math.pow(2, this.bingThrottleStreak - 1)
+      );
+      const delay = Math.max(backoff, Number.isFinite(Number(retryAfterMs)) ? Number(retryAfterMs) : 0);
+      this.bingCooldownUntil = Math.max(this.bingCooldownUntil || 0, Date.now() + delay);
+    }
+
+    noteBingSuccess() {
+      this.bingThrottleStreak = 0;
+      this.bingCooldownUntil = 0;
+      this.bingProbeInFlight = false;
+      this.noteSuccess();
     }
 
     schedule(task, priority) {
@@ -436,17 +471,37 @@
 
     async translateChunk(safeTexts, options) {
       const priority = options?.priority;
+      let bingError = null;
+      const bingReady = Date.now() >= (this.bingCooldownUntil || 0);
+      const bingAllowed =
+        (this.bingThrottleStreak || 0) === 0 ||
+        (bingReady && !this.bingProbeInFlight);
+      if (bingAllowed) {
+        const probing = (this.bingThrottleStreak || 0) > 0;
+        if (probing) this.bingProbeInFlight = true;
+        try {
+          const out = await this.translateWithBingWeb(safeTexts, options, priority);
+          this.lastError = null;
+          return out;
+        } catch (error) {
+          bingError = error;
+          if (probing) this.bingProbeInFlight = false;
+          if (!error?.bingThrottled) {
+            const status = Number(error?.status) || 0;
+            if (status === 0 || status === 401 || status === 403 || status === 429 || status >= 500) {
+              const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(error?.retryAfter) : 0;
+              this.noteBingThrottle(retryAfterMs);
+            }
+          }
+        }
+      }
       try {
-        const out = await this.translateWithBingWeb(safeTexts, options, priority);
+        const out = await this.translateWithEdgeToken(safeTexts, options, priority);
         this.lastError = null;
         return out;
-      } catch (bingError) {
-        try {
-          return await this.translateWithEdgeToken(safeTexts, options, priority);
-        } catch (edgeError) {
-          this.lastError = "unavailable";
-          throw edgeError?.status ? edgeError : bingError;
-        }
+      } catch (edgeError) {
+        this.lastError = "unavailable";
+        throw edgeError?.status ? edgeError : bingError || edgeError;
       }
     }
   }

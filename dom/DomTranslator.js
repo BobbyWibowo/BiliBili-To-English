@@ -104,8 +104,7 @@
   // enabled, synthesize the title from the link's immediate .text child so the existing
   // title-attribute translation path can expose a translated tooltip on hover.
   const TRENDING_ANCHOR_SELECTOR = ".bili-dyn-search-trendings .trending-list .trending";
-  const DANMAKU_MIN_GAP_MS = 1000;
-  const DANMAKU_MAX_WAIT_MS = 5000;
+  const DANMAKU_MAX_WAIT_MS = 30000;
   const DANMAKU_MAX_BATCH = 60;
   const STRICT_ALLOWED_TAGS = new Set(["SPAN", "P", "A", "BUTTON", "LABEL", "H1", "H2", "H3", "LI", "DT", "DD"]);
   const INLINE_WRAP_TAGS = new Set(["SPAN", "A", "B", "I", "EM", "STRONG", "MARK", "FONT", "SMALL", "SUB", "SUP", "U", "BDI", "LABEL"]);
@@ -231,8 +230,6 @@
       this.rescanIdle = 0;
       this.danmakuJobs = [];
       this.danmakuBusy = false;
-      this.danmakuTimer = null;
-      this.danmakuSentAt = 0;
     }
 
     async initialize() {
@@ -945,10 +942,6 @@
       this.textJobs = [];
       this.attrJobs = [];
       this.danmakuJobs = [];
-      if (this.danmakuTimer) {
-        clearTimeout(this.danmakuTimer);
-        this.danmakuTimer = null;
-      }
       if (this.commentPoll) {
         clearInterval(this.commentPoll);
         this.commentPoll = null;
@@ -2576,30 +2569,25 @@
     }
 
     pumpDanmaku() {
-      if (this.danmakuBusy || this.danmakuTimer || !this.danmakuJobs.length) return;
-      const wait = this.danmakuSentAt + DANMAKU_MIN_GAP_MS - Date.now();
-      if (wait > 0) {
-        this.danmakuTimer = setTimeout(() => {
-          this.danmakuTimer = null;
-          this.pumpDanmaku();
-        }, wait);
+      if (this.danmakuBusy || !this.danmakuJobs.length) return;
+      if (!this.canRun()) {
+        this.danmakuJobs.splice(0).forEach((job) => this.releaseJob(job));
         return;
       }
       const now = Date.now();
       const queued = this.danmakuJobs.splice(0, this.danmakuJobs.length);
-      const live = queued.filter((job) =>
-        now - job.queuedAt <= DANMAKU_MAX_WAIT_MS && (job.node || job.element).isConnected
-      );
-      const batch = live.slice(-DANMAKU_MAX_BATCH);
-      const sent = new Set(batch);
+      const live = [];
       queued.forEach((job) => {
-        if (!sent.has(job)) this.releaseJob(job);
+        const connected = !!(job.node || job.element)?.isConnected;
+        if (connected && now - job.queuedAt <= DANMAKU_MAX_WAIT_MS) live.push(job);
+        else this.releaseJob(job);
       });
-      if (!batch.length || !this.canRun()) {
-        batch.forEach((job) => this.releaseJob(job));
-        return;
-      }
-      this.danmakuSentAt = now;
+      if (!live.length) return;
+      // Prefer the newest lines for the current screen, but keep overflow instead of
+      // dropping it so earlier valid lines are translated on the next pump.
+      const batch = live.slice(-DANMAKU_MAX_BATCH);
+      const overflow = live.slice(0, -DANMAKU_MAX_BATCH);
+      if (overflow.length) this.danmakuJobs = overflow.concat(this.danmakuJobs);
       this.danmakuBusy = true;
       this.runJobs(batch)
         .catch((error) => console.warn("BTE danmaku translation failed:", error))

@@ -19,7 +19,9 @@
       this.baseIntervalMs = 350;
       this.minIntervalMs = 350;
       this.maxIntervalMs = 6000;
-      this.baseMaxConcurrent = 2;
+      // Docs allow parallel requests; keep 4 total so one slot can stay reserved for
+      // high-priority captions while non-caption batches still run up to 3 in flight.
+      this.baseMaxConcurrent = 4;
       this.groupConcurrency = 2;
       this.consecutiveFailures = 0;
       this.retryAfterUntil = 0;

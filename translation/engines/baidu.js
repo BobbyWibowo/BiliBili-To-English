@@ -3,9 +3,11 @@
 
   const API_URL = "https://fanyi-api.baidu.com/api/trans/vip/translate";
   const PLAN_PROFILES = {
-    standard: { maxItems: 20, maxChars: 1000, baseIntervalMs: 1000, baseMaxConcurrent: 1 },
-    advanced: { maxItems: 20, maxChars: 6000, baseIntervalMs: 120, baseMaxConcurrent: 2 },
-    enterprise: { maxItems: 20, maxChars: 6000, baseIntervalMs: 50, baseMaxConcurrent: 4 },
+    // total concurrency includes the caption-reserved slot from RateGovernor:
+    // non-caption in-flight capacity is baseMaxConcurrent - 1.
+    standard: { maxItems: 20, maxChars: 1000, baseIntervalMs: 1000, baseMaxConcurrent: 2, groupConcurrency: 1 },
+    advanced: { maxItems: 20, maxChars: 6000, baseIntervalMs: 120, baseMaxConcurrent: 3, groupConcurrency: 2 },
+    enterprise: { maxItems: 20, maxChars: 6000, baseIntervalMs: 50, baseMaxConcurrent: 5, groupConcurrency: 4 },
   };
 
   function md5(input) {
@@ -122,7 +124,7 @@
       this.baseIntervalMs = 1000;
       this.minIntervalMs = 1000;
       this.maxIntervalMs = 6000;
-      this.baseMaxConcurrent = 1;
+      this.baseMaxConcurrent = 2;
       this.groupConcurrency = 1;
       this.consecutiveFailures = 0;
       this.retryAfterUntil = 0;
@@ -141,7 +143,7 @@
       this.minIntervalMs = profile.baseIntervalMs;
       this.maxIntervalMs = Math.max(6000, profile.baseIntervalMs * 6);
       this.baseMaxConcurrent = profile.baseMaxConcurrent;
-      this.groupConcurrency = profile.baseMaxConcurrent;
+      this.groupConcurrency = profile.groupConcurrency;
       this.consecutiveFailures = 0;
       this.retryAfterUntil = 0;
     }

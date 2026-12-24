@@ -368,6 +368,74 @@ describe("engine scheduling, batching, and rate-limit feedback", () => {
     expect(requests.every((item) => !item.payload.url.includes("api.cognitive.microsofttranslator.com"))).toBe(true);
   });
 
+  it("keeps Bing throttling isolated from Edge fallback and retries Bing with a half-open probe", async () => {
+    const state = { bingStatus: 429 };
+    const api = loadEngines((message) => {
+      const url = message.payload.url;
+      if (url === "https://www.bing.com/translator") {
+        return {
+          ok: true,
+          status: 200,
+          text: 'IG:"ABC123" params_AbusePreventionHelper = [123,"token"] data-iid="translator.1"',
+        };
+      }
+      if (/www\.bing\.com\/ttranslatev3/.test(url)) {
+        if (state.bingStatus === 429) {
+          return { ok: false, status: 429, retryAfter: "1", text: "{}" };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: JSON.stringify([{ translations: [{ text: "BingHello" }] }]),
+        };
+      }
+      if (url === "https://edge.microsoft.com/translate/auth") {
+        return { ok: true, status: 200, text: "edge-token" };
+      }
+      if (url.includes("api.cognitive.microsofttranslator.com/translate")) {
+        return {
+          ok: true,
+          status: 200,
+          text: JSON.stringify([{ translations: [{ text: "EdgeHello" }] }]),
+        };
+      }
+      return { ok: false, status: 500, text: "" };
+    });
+    const engine = new api.MicrosoftEngine();
+    engine.bingThrottleBaseMs = 10000;
+    engine.bingThrottleMaxMs = 60000;
+    const options = { targetLanguage: "en", sourceLanguage: "zh", priority: 1 };
+    const bingPosts = () => requests.filter((item) => /ttranslatev3/.test(item.payload.url)).length;
+
+    expect(await engine.translate(["你好"], options)).toEqual(["EdgeHello"]);
+    expect(bingPosts()).toBe(1);
+    expect(engine.bingThrottleStreak).toBe(1);
+    expect(engine.bingCooldownUntil).toBeGreaterThan(Date.now() + 9000);
+    expect(engine.consecutiveFailures).toBe(0);
+
+    expect(await engine.translate(["你好"], options)).toEqual(["EdgeHello"]);
+    expect(bingPosts()).toBe(1);
+    expect(engine.bingThrottleStreak).toBe(1);
+
+    state.bingStatus = 200;
+    engine.bingCooldownUntil = Date.now() - 1;
+    expect(await engine.translate(["你好"], options)).toEqual(["BingHello"]);
+    expect(bingPosts()).toBe(2);
+    expect(engine.bingThrottleStreak).toBe(0);
+    expect(engine.bingCooldownUntil).toBe(0);
+
+    state.bingStatus = 429;
+    engine.bingCooldownUntil = Date.now() - 1;
+    expect(await engine.translate(["你好"], options)).toEqual(["EdgeHello"]);
+    expect(engine.bingThrottleStreak).toBe(1);
+    const firstCooldown = engine.bingCooldownUntil - Date.now();
+    engine.bingCooldownUntil = Date.now() - 1;
+    expect(await engine.translate(["你好"], options)).toEqual(["EdgeHello"]);
+    expect(engine.bingThrottleStreak).toBe(2);
+    expect(engine.bingCooldownUntil - Date.now()).toBeGreaterThan(firstCooldown);
+    expect(scheduleCalls).toBe(requests.length);
+  });
+
   it("Yandex schedules UCID retry as a second request and cools down only transient failures", async () => {
     let call = 0;
     const retryEngine = new (loadEngines(() => {
@@ -410,7 +478,12 @@ describe("engine scheduling, batching, and rate-limit feedback", () => {
     });
     expect(engine.activePlan).toBe("advanced");
     expect(engine.baseIntervalMs).toBe(120);
-    expect(engine.baseMaxConcurrent).toBe(2);
+    expect(engine.baseMaxConcurrent).toBe(3);
+    expect(engine.groupConcurrency).toBe(2);
+    engine.applyProfile("enterprise");
+    expect(engine.baseMaxConcurrent).toBe(5);
+    expect(engine.groupConcurrency).toBe(4);
+    expect(engine.batchLimits()).toEqual({ maxItems: 20, maxChars: 6000 });
 
     const quotaEngine = new (loadEngines(() => ({
       ok: true,
