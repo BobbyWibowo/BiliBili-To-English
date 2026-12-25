@@ -122,6 +122,7 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.games.genshin.title).toBe("Genshin Impact");
     expect(glossary.games.genshin.gameVersion).toBe("7.3");
     expect(glossary.games.honkaiStarRail.title).toBe("Honkai: Star Rail");
+    expect(glossary.games.honkaiStarRail.gameVersion).toBe("4.8");
     expect(glossary.games.zenlessZoneZero.title).toBe("Zenless Zone Zero");
     expect(glossary.games.petitPlanet.title).toBe("Petit Planet");
     expect(Object.keys(glossary.games.genshin.groups)).toEqual([
@@ -138,18 +139,36 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.games.genshin.groups.elements).toHaveLength(15);
     expect(glossary.games.genshin.groups.reactions).toHaveLength(27);
     expect(glossary.games.genshin.groups.nations).toHaveLength(99);
-    expect(glossary.games.genshin.groups.npcs).toHaveLength(72);
-    expect(glossary.games.genshin.groups.generic).toHaveLength(1);
-    expect(glossary.games.honkaiStarRail.groups.characters).toHaveLength(86);
+    expect(glossary.games.genshin.groups.npcs).toHaveLength(115);
+    expect(glossary.games.genshin.groups.generic).toHaveLength(21);
+    expect(Object.keys(glossary.games.honkaiStarRail.groups)).toEqual([
+      "characters",
+      "nameParts",
+      "nations",
+      "npcs",
+      "generic",
+    ]);
+    expect(glossary.games.honkaiStarRail.groups.characters).toHaveLength(88);
+    expect(glossary.games.honkaiStarRail.groups.nameParts).toHaveLength(2);
     expect(glossary.games.honkaiStarRail.groups.nations).toHaveLength(102);
-    expect(glossary.games.honkaiStarRail.groups.generic).toHaveLength(3);
+    expect(glossary.games.honkaiStarRail.groups.npcs).toHaveLength(91);
+    expect(glossary.games.honkaiStarRail.groups.generic).toHaveLength(21);
+    expect(Object.keys(glossary.games.zenlessZoneZero.groups)).toEqual([
+      "characters",
+      "nameParts",
+      "nations",
+      "npcs",
+      "generic",
+    ]);
     expect(glossary.games.zenlessZoneZero.groups.characters).toHaveLength(65);
+    expect(glossary.games.zenlessZoneZero.groups.nameParts).toHaveLength(2);
     expect(glossary.games.zenlessZoneZero.groups.nations).toHaveLength(42);
-    expect(glossary.games.zenlessZoneZero.groups.generic).toHaveLength(1);
+    expect(glossary.games.zenlessZoneZero.groups.npcs).toHaveLength(44);
+    expect(glossary.games.zenlessZoneZero.groups.generic).toHaveLength(16);
     expect(glossary.games.petitPlanet.groups.characters).toHaveLength(10);
     expect(glossary.games.petitPlanet.groups.npcs).toHaveLength(6);
-    expect(glossary.games.petitPlanet.groups.generic).toHaveLength(1);
-    expect(glossary.entries).toHaveLength(684);
+    expect(glossary.games.petitPlanet.groups.generic).toHaveLength(23);
+    expect(glossary.entries).toHaveLength(943);
 
     const owners = new Map();
     for (const [gameId, info] of Object.entries(gameKbs)) {
@@ -233,6 +252,26 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.exact("席诺拉")).toBe("La Signora");
     expect(glossary.exact("菅名卡帕奇莉")).toBe("Kanna Kapatcir");
     expect(glossary.exact("温妮莎")).toBe("Vennessa");
+    expect(glossary.exact("蒂莱尔")).toBe("Direidyth");
+    expect(glossary.exact("拉娜")).toBe("Rana");
+    expect(glossary.exact("婕德")).toBe("Jeht");
+    expect(glossary.exact("阿佩普")).toBe("Apep");
+    expect(glossary.exact("卡利贝尔")).toBe("Caribert");
+    expect(glossary.exact("铜雀")).toBe("Pervases");
+    expect(glossary.exact("移霄导天真君")).toBe("Skybracer");
+    expect(glossary.exact("娜布·玛莉卡塔")).toBe("Nabu Malikata");
+    expect(glossary.exact("原石")).toBe("Primogem");
+    expect(glossary.exact("原粹树脂")).toBe("Original Resin");
+    expect(glossary.exact("纠缠之缘")).toBe("Intertwined Fate");
+    expect(glossary.exact("星琼")).toBe("Stellar Jade");
+    expect(glossary.exact("星轨专票")).toBe("Star Rail Special Pass");
+    expect(glossary.exact("后备开拓力")).toBe("Reserve Trailblaze Power");
+    expect(glossary.exact("菲林")).toBe("Polychrome");
+    expect(glossary.exact("电量")).toBe("Battery Charge");
+    expect(glossary.exact("储蓄电量")).toBe("Backup Battery Charge");
+    expect(glossary.exact("露芽")).toBe("Lucasprouts");
+    expect(glossary.exact("星果")).toBe("Starberry");
+    expect(glossary.exact("奇物海哨")).toBe("Curio Sea Whistle");
     expect(glossary.exact("原神")).toBe("Genshin Impact");
     expect(glossary.exact("龙脊雪山")).toBe("Dragonspine");
     expect(glossary.exact("层岩巨渊")).toBe("The Chasm");
@@ -245,6 +284,18 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.exactEnvelope("「崩坏星穹铁道」")).toBe("「Honkai: Star Rail」");
     expect(glossary.exact("仙舟「罗浮」")).toBe("The Xianzhou Luofu");
     expect(glossary.exact("匹诺康尼")).toBe("Penacony");
+    expect(glossary.exact("艾莲")).toBe("Ellen");
+    expect(glossary.exact("耀嘉音")).toBe("Astra Yao");
+    expect(glossary.exact("托帕&账账")).toBe("Topaz & Numby");
+    expect(glossary.exact("托帕")).toBe("Topaz");
+    expect(glossary.exact("账账")).toBe("Numby");
+    expect(glossary.exact("帕姆")).toBe("Pom-Pom");
+    expect(glossary.exact("螺丝咕姆")).toBe("Screwllum");
+    expect(glossary.exact("可可利亚")).toBe("Cocolia");
+    expect(glossary.exact("奥帝•艾弗法")).toBe("Oti Alfalfa");
+    expect(glossary.exact("阿哈")).toBe("Aha");
+    expect(glossary.exact("太一")).toBe("Ena");
+    expect(glossary.exact("「闭嘴」")).toBe("Shush");
     expect(glossary.exact("雅利洛-Ⅵ")).toBe("Jarilo-VI");
     expect(glossary.exact("行政区")).toBe("Administrative District");
     expect(glossary.exact("新艾利都")).toBe("New Eridu");
@@ -252,6 +303,15 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.exact("罗斯凯利法")).toBe("Roscaelifer");
     expect(glossary.exact("天之算枢")).toBe("Celestial Nexus");
     expect(glossary.exact("绝区零")).toBe("Zenless Zone Zero");
+    expect(glossary.exact("奥菲丝&「鬼火」")).toBe("Orphie & Magus");
+    expect(glossary.exact("奥菲丝")).toBe("Orphie");
+    expect(glossary.exact("「鬼火」")).toBe("Magus");
+    expect(glossary.exact("伊埃斯")).toBe("Eous");
+    expect(glossary.exact("「法厄同」")).toBe("Phaethon");
+    expect(glossary.exact("卡洛丝·阿尔娜")).toBe("Carole Arna");
+    expect(glossary.exact("梅若拉可司教")).toBe("Overseer Mevorakh");
+    expect(glossary.exact("德蕾琪娜·挽昼")).toBe("Dracaene Sunbringer");
+    expect(glossary.exact("庞培")).toBe("Pompey");
     expect(glossary.exact("星布谷地")).toBe("Petit Planet");
     expect(glossary.exact("云果")).toBe("Yunguo");
     expect(glossary.exact("艾莎莎尼")).toBe("Elsasani");
@@ -297,6 +357,21 @@ describe("HoYoverse glossary data", () => {
     const glossary = window.BTE.HoyoverseGlossary;
 
     expect(glossary.confidence("胡桃")).toBeLessThan(glossary.inlineConfidence);
+    expect(glossary.confidence("托帕")).toBeLessThan(glossary.inlineConfidence);
+    expect(glossary.confidence("账账")).toBeLessThan(glossary.inlineConfidence);
+    expect(glossary.isInline("托帕")).toBe(false);
+    expect(glossary.isInline("账账")).toBe(false);
+    expect(glossary.isInline("耀嘉音")).toBe(true);
+    expect(glossary.isInline("奥菲丝")).toBe(true);
+    expect(glossary.isInline("「鬼火」")).toBe(true);
+    expect(glossary.isInline("伊埃斯")).toBe(true);
+    expect(glossary.isInline("「法厄同」")).toBe(true);
+    expect(glossary.isInline("庞培")).toBe(false);
+    expect(glossary.isInline("牧羊人")).toBe(false);
+    expect(glossary.isInline("帕姆")).toBe(false);
+    expect(glossary.isInline("阿哈")).toBe(false);
+    expect(glossary.isInline("螺丝咕姆")).toBe(true);
+    expect(glossary.isInline("丰饶玄鹿")).toBe(true);
     expect(glossary.confidence("旅行者")).toBeLessThan(glossary.inlineConfidence);
     expect(glossary.confidence("奇偶·男性")).toBeLessThan(glossary.inlineConfidence);
     expect(glossary.confidence("神里")).toBeLessThan(glossary.inlineConfidence);
@@ -321,6 +396,19 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.isInline("星扩散")).toBe(true);
     expect(glossary.isInline("枫丹")).toBe(false);
     expect(glossary.isInline("挪德卡莱")).toBe(true);
+    expect(glossary.isInline("蒂莱尔")).toBe(true);
+    expect(glossary.isInline("拉娜")).toBe(false);
+    expect(glossary.isInline("婕德")).toBe(false);
+    expect(glossary.isInline("移霄导天真君")).toBe(true);
+    expect(glossary.isInline("葵可")).toBe(false);
+    expect(glossary.isInline("原石")).toBe(false);
+    expect(glossary.isInline("创世结晶")).toBe(true);
+    expect(glossary.isInline("星琼")).toBe(false);
+    expect(glossary.isInline("古老梦华")).toBe(true);
+    expect(glossary.isInline("菲林")).toBe(false);
+    expect(glossary.isInline("菲林底片")).toBe(true);
+    expect(glossary.isInline("露芽")).toBe(false);
+    expect(glossary.isInline("奇物海哨")).toBe(true);
     expect(glossary.isInline("天理的维系者")).toBe(true);
 
     expect(glossary.inline("我喜欢神里绫华和荒泷一斗。", "en")).toBe(
