@@ -161,14 +161,14 @@ describe("HoYoverse glossary data", () => {
       "generic",
     ]);
     expect(glossary.games.zenlessZoneZero.groups.characters).toHaveLength(65);
-    expect(glossary.games.zenlessZoneZero.groups.nameParts).toHaveLength(2);
+    expect(glossary.games.zenlessZoneZero.groups.nameParts).toHaveLength(6);
     expect(glossary.games.zenlessZoneZero.groups.nations).toHaveLength(42);
     expect(glossary.games.zenlessZoneZero.groups.npcs).toHaveLength(44);
     expect(glossary.games.zenlessZoneZero.groups.generic).toHaveLength(16);
     expect(glossary.games.petitPlanet.groups.characters).toHaveLength(10);
     expect(glossary.games.petitPlanet.groups.npcs).toHaveLength(6);
     expect(glossary.games.petitPlanet.groups.generic).toHaveLength(23);
-    expect(glossary.entries).toHaveLength(943);
+    expect(glossary.entries).toHaveLength(947);
 
     const owners = new Map();
     for (const [gameId, info] of Object.entries(gameKbs)) {
@@ -306,6 +306,11 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.exact("奥菲丝&「鬼火」")).toBe("Orphie & Magus");
     expect(glossary.exact("奥菲丝")).toBe("Orphie");
     expect(glossary.exact("「鬼火」")).toBe("Magus");
+    expect(glossary.exact("德蕾琪娜")).toBe("Dracaene");
+    expect(glossary.exact("艾尔妲")).toBe("Eldreda");
+    expect(glossary.exact("林德薇恩")).toBe("Lindverne");
+    expect(glossary.exact("挽昼")).toBe("Sunbringer");
+    expect(glossary.exact("星见")).toBe("Hoshimi");
     expect(glossary.exact("伊埃斯")).toBe("Eous");
     expect(glossary.exact("「法厄同」")).toBe("Phaethon");
     expect(glossary.exact("卡洛丝·阿尔娜")).toBe("Carole Arna");
@@ -364,6 +369,10 @@ describe("HoYoverse glossary data", () => {
     expect(glossary.isInline("耀嘉音")).toBe(true);
     expect(glossary.isInline("奥菲丝")).toBe(true);
     expect(glossary.isInline("「鬼火」")).toBe(true);
+    expect(glossary.isInline("德蕾琪娜")).toBe(true);
+    expect(glossary.isInline("艾尔妲")).toBe(true);
+    expect(glossary.isInline("林德薇恩")).toBe(true);
+    expect(glossary.isInline("星见")).toBe(false);
     expect(glossary.isInline("伊埃斯")).toBe(true);
     expect(glossary.isInline("「法厄同」")).toBe(true);
     expect(glossary.isInline("庞培")).toBe(false);
