@@ -90,10 +90,10 @@
 
 | Игра | Глоссарий расширения (JSON) | Экспорт для FluentRead (TSV) |
 | --- | --- | --- |
-| Genshin Impact | [Скачать](./glossaries/bte/genshin-glossary.json) | [Скачать](./glossaries/fluentread/genshin-glossary.tsv) |
-| Honkai: Star Rail | [Скачать](./glossaries/bte/honkai-star-rail-glossary.json) | [Скачать](./glossaries/fluentread/honkai-star-rail-glossary.tsv) |
-| Zenless Zone Zero | [Скачать](./glossaries/bte/zenless-zone-zero-glossary.json) | [Скачать](./glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
-| Petit Planet | [Скачать](./glossaries/bte/petit-planet-glossary.json) | [Скачать](./glossaries/fluentread/petit-planet-glossary.tsv) |
+| Genshin Impact | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/genshin-glossary.json) | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/genshin-glossary.tsv) |
+| Honkai: Star Rail | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/honkai-star-rail-glossary.json) | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/honkai-star-rail-glossary.tsv) |
+| Zenless Zone Zero | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/zenless-zone-zero-glossary.json) | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
+| Petit Planet | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/petit-planet-glossary.json) | [Скачать](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/petit-planet-glossary.tsv) |
 
 Схема JSON, правила уверенности и примечания по совместимости с FluentRead описаны в [`glossaries/README.md`](./glossaries/README.md).
 

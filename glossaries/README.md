@@ -8,12 +8,12 @@ All glossaries here are Chinese → English snapshots generated from the local H
 
 | Game | Download | Terms |
 | --- | --- | ---: |
-| Genshin Impact | [`bte/genshin-glossary.json`](./bte/genshin-glossary.json) | 431 |
-| Honkai: Star Rail | [`bte/honkai-star-rail-glossary.json`](./bte/honkai-star-rail-glossary.json) | 304 |
-| Zenless Zone Zero | [`bte/zenless-zone-zero-glossary.json`](./bte/zenless-zone-zero-glossary.json) | 173 |
-| Petit Planet | [`bte/petit-planet-glossary.json`](./bte/petit-planet-glossary.json) | 39 |
+| Genshin Impact | [`bte/genshin-glossary.json`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/genshin-glossary.json) | 431 |
+| Honkai: Star Rail | [`bte/honkai-star-rail-glossary.json`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/honkai-star-rail-glossary.json) | 304 |
+| Zenless Zone Zero | [`bte/zenless-zone-zero-glossary.json`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/zenless-zone-zero-glossary.json) | 173 |
+| Petit Planet | [`bte/petit-planet-glossary.json`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/petit-planet-glossary.json) | 39 |
 
-Right-click a link and choose **Save link as…** (or open it and save the page). Then open the extension popup, open the **Glossaries** panel from the main menu, and click **Import JSON in new tab** (this opens the full options page so the file picker does not dismiss it). Click **Import JSON** there and turn on the **Glossaries** switch.
+Download a file by clicking its link or right-clicking and choosing **Save link as…** (the links point directly to raw files). Then open the extension popup, open the **Glossaries** panel from the main menu, and click **Import JSON in new tab** (this opens the full options page so the file picker does not dismiss it). Click **Import JSON** there and turn on the **Glossaries** switch.
 
 ### Priority
 
@@ -46,10 +46,10 @@ The order in the **Glossaries** panel is the conflict priority: higher entries w
 
 | Game | Download |
 | --- | --- |
-| Genshin Impact | [`fluentread/genshin-glossary.tsv`](./fluentread/genshin-glossary.tsv) |
-| Honkai: Star Rail | [`fluentread/honkai-star-rail-glossary.tsv`](./fluentread/honkai-star-rail-glossary.tsv) |
-| Zenless Zone Zero | [`fluentread/zenless-zone-zero-glossary.tsv`](./fluentread/zenless-zone-zero-glossary.tsv) |
-| Petit Planet | [`fluentread/petit-planet-glossary.tsv`](./fluentread/petit-planet-glossary.tsv) |
+| Genshin Impact | [`fluentread/genshin-glossary.tsv`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/genshin-glossary.tsv) |
+| Honkai: Star Rail | [`fluentread/honkai-star-rail-glossary.tsv`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/honkai-star-rail-glossary.tsv) |
+| Zenless Zone Zero | [`fluentread/zenless-zone-zero-glossary.tsv`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
+| Petit Planet | [`fluentread/petit-planet-glossary.tsv`](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/petit-planet-glossary.tsv) |
 
 These use the `source → target` TSV format supported by FluentRead v0.0.44 (`source\ttarget\tsrc_lng\ttgt_lng`, UTF-8 without BOM). FluentRead applies every imported entry inline and has no per-term confidence toggle, so these exports include only entries at the extension's inline threshold (`confidence >= 0.8`).
 

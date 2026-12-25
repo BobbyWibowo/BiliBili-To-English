@@ -91,10 +91,10 @@ The extension ships with **no built-in glossaries**; import only the JSON lists 
 
 | Game | Extension glossary (JSON) | FluentRead export (TSV) |
 | --- | --- | --- |
-| Genshin Impact | [Download](./glossaries/bte/genshin-glossary.json) | [Download](./glossaries/fluentread/genshin-glossary.tsv) |
-| Honkai: Star Rail | [Download](./glossaries/bte/honkai-star-rail-glossary.json) | [Download](./glossaries/fluentread/honkai-star-rail-glossary.tsv) |
-| Zenless Zone Zero | [Download](./glossaries/bte/zenless-zone-zero-glossary.json) | [Download](./glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
-| Petit Planet | [Download](./glossaries/bte/petit-planet-glossary.json) | [Download](./glossaries/fluentread/petit-planet-glossary.tsv) |
+| Genshin Impact | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/genshin-glossary.json) | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/genshin-glossary.tsv) |
+| Honkai: Star Rail | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/honkai-star-rail-glossary.json) | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/honkai-star-rail-glossary.tsv) |
+| Zenless Zone Zero | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/zenless-zone-zero-glossary.json) | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
+| Petit Planet | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/petit-planet-glossary.json) | [Download](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/petit-planet-glossary.tsv) |
 
 See [`glossaries/README.md`](./glossaries/README.md) for the JSON schema, confidence behavior, and FluentRead compatibility notes.
 

@@ -90,10 +90,10 @@
 
 | 游戏 | 扩展术语集（JSON） | FluentRead 导出（TSV） |
 | --- | --- | --- |
-| 原神 | [下载](./glossaries/bte/genshin-glossary.json) | [下载](./glossaries/fluentread/genshin-glossary.tsv) |
-| 崩坏：星穹铁道 | [下载](./glossaries/bte/honkai-star-rail-glossary.json) | [下载](./glossaries/fluentread/honkai-star-rail-glossary.tsv) |
-| 绝区零 | [下载](./glossaries/bte/zenless-zone-zero-glossary.json) | [下载](./glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
-| 星布谷地 | [下载](./glossaries/bte/petit-planet-glossary.json) | [下载](./glossaries/fluentread/petit-planet-glossary.tsv) |
+| 原神 | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/genshin-glossary.json) | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/genshin-glossary.tsv) |
+| 崩坏：星穹铁道 | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/honkai-star-rail-glossary.json) | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/honkai-star-rail-glossary.tsv) |
+| 绝区零 | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/zenless-zone-zero-glossary.json) | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
+| 星布谷地 | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/bte/petit-planet-glossary.json) | [下载](https://raw.githubusercontent.com/BobbyWibowo/BiliBili-To-English/main/glossaries/fluentread/petit-planet-glossary.tsv) |
 
 JSON 格式、置信度规则与 FluentRead 兼容性说明见 [`glossaries/README.md`](./glossaries/README.md)。
 
