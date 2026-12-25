@@ -716,7 +716,7 @@ describe("engine scheduling, batching, and rate-limit feedback", () => {
       youdao: { appKey: "", appSecret: "" },
       papago: { clientId: "", clientSecret: "" },
       optimizeUsage: false,
-      learn: { properNouns: false, hoyoverseGlossary: false },
+      learn: { properNouns: false, glossary: false },
       areas: { page: true },
       bilingual: { page: "off" },
     };

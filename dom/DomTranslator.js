@@ -1,7 +1,5 @@
 (function () {
   const ROOT = (window.BTE = window.BTE || {});
-  const isEnglishTargetSettings = (settings) =>
-    String(settings?.targetLanguage || "en").trim().toLowerCase().split(/[-_]/)[0] === "en";
 
   const OBSERVER_CONFIG = {
     childList: true,
@@ -243,8 +241,11 @@
 
     updateSettings(nextSettings) {
       const prevLanguage = this.settings && this.settings.targetLanguage;
-      const prevGlossary =
-        this.settings?.learn?.hoyoverseGlossary === true && isEnglishTargetSettings(this.settings);
+      const glossarySignature = (settings) =>
+        settings?.learn?.glossary === true
+          ? `on:${settings?.glossaryRevision || ""}`
+          : "off";
+      const prevGlossary = glossarySignature(this.settings);
       const prevExcludeSignature = this.excludeSelectors.join("\n");
       this.settings = nextSettings;
       this.compileExcludeSelectors();
@@ -261,9 +262,7 @@
       if (!this.settings?.learn?.fitText) this.clearOverflowFit();
       this.beginCreatorLayoutGate();
       const languageChanged = !!(prevLanguage && prevLanguage !== this.settings.targetLanguage);
-      const glossaryChanged =
-        prevGlossary !==
-        (this.settings?.learn?.hoyoverseGlossary === true && isEnglishTargetSettings(this.settings));
+      const glossaryChanged = prevGlossary !== glossarySignature(this.settings);
       if (languageChanged || glossaryChanged || excludeChanged) {
         this.translationRevision += 1;
         if (excludeChanged) {

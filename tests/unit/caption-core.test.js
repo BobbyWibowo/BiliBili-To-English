@@ -12,7 +12,7 @@ function createManager() {
     targetLanguage: "en",
     engine: "google",
     areas: { captions: true },
-    learn: { hoyoverseGlossary: false },
+    learn: { glossary: false },
     bilingual: { captions: "off" },
   };
   const translationManager = {

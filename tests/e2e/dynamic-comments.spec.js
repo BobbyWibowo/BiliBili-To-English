@@ -9,7 +9,7 @@ test("translates in-place dynamic comments when shadow roots attach after insert
         enabled: true,
         targetLanguage: "en",
         enabledServices: ["google"],
-        learn: { hoyoverseGlossary: false },
+        learn: { glossary: false },
         cache: { enabled: true, ttlMs: 60 * 60 * 1000, maxEntries: 1000, maxBytes: 1024 * 1024 },
       },
     });

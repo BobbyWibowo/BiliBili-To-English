@@ -13,7 +13,7 @@ function createManager({ peekCached, translateMany, settings } = {}) {
     targetLanguage: "en",
     engine: "google",
     areas: { captions: true },
-    learn: { hoyoverseGlossary: false },
+    learn: { glossary: false },
     bilingual: { captions: "off" },
   };
   const translationManager = {
@@ -63,13 +63,17 @@ describe("CaptionManager cache identity, seeding, and reset safety", () => {
   it("includes glossary state and cache epoch in video cache identity", () => {
     const { manager, settings } = createManager();
     const off = manager.buildVideoCacheKey({ key: "video" });
-    settings.learn.hoyoverseGlossary = true;
+    settings.learn.glossary = true;
+    settings.glossaryRevision = "rev-a";
     const on = manager.buildVideoCacheKey({ key: "video" });
     expect(on).not.toBe(off);
+    settings.glossaryRevision = "rev-b";
+    const updated = manager.buildVideoCacheKey({ key: "video" });
+    expect(updated).not.toBe(on);
 
     manager.clearVideoCaches();
     const afterClear = manager.buildVideoCacheKey({ key: "video" });
-    expect(afterClear).not.toBe(on);
+    expect(afterClear).not.toBe(updated);
   });
 
   it("clears the video watch interval when rebinding and unbinding signals", () => {
@@ -182,7 +186,7 @@ describe("CaptionManager optimize usage scheduling", () => {
     serviceOrder: ["deepl", "google", "microsoft", "yandex", "baidu", "youdao", "papago"],
     optimizeUsage: true,
     areas: { captions: true },
-    learn: { hoyoverseGlossary: false },
+    learn: { glossary: false },
     bilingual: { captions: "off" },
     deepl: { apiKey: "test-key", endpointMode: "auto" },
     baidu: { appid: "", secret: "" },

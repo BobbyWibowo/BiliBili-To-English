@@ -73,14 +73,15 @@ describe("SettingsManager upgrade writes", () => {
     const SettingsManager = loadSettingsManager(chrome);
     const manager = new SettingsManager();
     const settings = await manager.initialize();
-    expect(settings.learn.hoyoverseGlossary).toBe(false);
+    expect(settings.learn.glossary).toBe(false);
+    expect(settings.glossaries).toEqual([]);
     expect(writes).toEqual([]);
 
-    await manager.update({ learn: { hoyoverseGlossary: true } });
+    await manager.update({ learn: { glossary: true } });
     expect(writes).toHaveLength(1);
     const syncWrite = writes.find((write) => write.area === "sync");
     expect(syncWrite).toBeTruthy();
-    expect(syncWrite.payload.bteSettingsV2.learn.hoyoverseGlossary).toBe(true);
+    expect(syncWrite.payload.bteSettingsV2.learn.glossary).toBe(true);
   });
 
   it("serializes concurrent settings writes and skips unchanged payloads", async () => {
@@ -188,32 +189,30 @@ describe("SettingsManager upgrade writes", () => {
     expect(writes.some((write) => write.area === "sync")).toBe(true);
   });
 
-  it("migrates the legacy Genshin glossary flag to HoYoverse glossary", async () => {
-    const enabledChrome = createChrome({
+  it("removes legacy HoYoverse glossary flags and normalizes glossary metadata", async () => {
+    const legacyChrome = createChrome({
       bteSettingsV2: {
         enabled: true,
         targetLanguage: "en",
-        learn: { genshinGlossary: true },
+        learn: { genshinGlossary: true, hoyoverseGlossary: true },
+        glossaries: [
+          { id: "My-Glossary", name: "  My Glossary  ", targetLanguage: "en-US", enabled: true },
+          { id: "my-glossary", name: "Duplicate", targetLanguage: "fr", enabled: false },
+          { id: "bad id", name: "Bad", targetLanguage: "en", enabled: true },
+          { id: "french", name: "French", targetLanguage: "fr", enabled: false },
+        ],
       },
     });
-    const EnabledSettingsManager = loadSettingsManager(enabledChrome.chrome);
-    const enabledManager = new EnabledSettingsManager();
-    const enabled = await enabledManager.initialize();
-    expect(enabled.learn.hoyoverseGlossary).toBe(true);
-    expect(enabled.learn.genshinGlossary).toBeUndefined();
-
-    const disabledChrome = createChrome({
-      bteSettingsV2: {
-        enabled: true,
-        targetLanguage: "en",
-        learn: { genshinGlossary: false },
-      },
-    });
-    const DisabledSettingsManager = loadSettingsManager(disabledChrome.chrome);
-    const disabledManager = new DisabledSettingsManager();
-    const disabled = await disabledManager.initialize();
-    expect(disabled.learn.hoyoverseGlossary).toBe(false);
-    expect(disabled.learn.genshinGlossary).toBeUndefined();
+    const LegacySettingsManager = loadSettingsManager(legacyChrome.chrome);
+    const legacyManager = new LegacySettingsManager();
+    const legacy = await legacyManager.initialize();
+    expect(legacy.learn.glossary).toBe(false);
+    expect(legacy.learn.genshinGlossary).toBeUndefined();
+    expect(legacy.learn.hoyoverseGlossary).toBeUndefined();
+    expect(legacy.glossaries).toEqual([
+      { id: "my-glossary", name: "My Glossary", targetLanguage: "en", enabled: true },
+      { id: "french", name: "French", targetLanguage: "fr", enabled: false },
+    ]);
   });
 
   it("ignores prototype-polluting keys in settings patches", async () => {

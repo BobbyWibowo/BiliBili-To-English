@@ -187,24 +187,33 @@
   let statusIndicator = null;
   let lastEnabled = null;
 
+  function withGlossaryRevision(settings) {
+    const revision = ROOT.Glossary ? ROOT.Glossary.revision : "";
+    return { ...settings, glossaryRevision: revision };
+  }
+
   async function applySettings(settings) {
+    const glossaryChanged = ROOT.Glossary ? await ROOT.Glossary.loadConfigured(settings) : false;
+    const effective = withGlossaryRevision(settings);
     const wasEnabled = lastEnabled;
-    lastEnabled = !!settings.enabled;
-    currentSettings = settings;
+    lastEnabled = !!effective.enabled;
+    currentSettings = effective;
     if (statusIndicator && wasEnabled !== null && wasEnabled !== lastEnabled) {
       statusIndicator.flash(toastText(lastEnabled ? "on" : "off"));
     }
-    applyLanguage(settings);
-    const signature = JSON.stringify(settings);
-    if (signature === lastAppliedSignature) return;
+    applyLanguage(effective);
+    const signature = JSON.stringify(effective);
+    if (signature === lastAppliedSignature && !glossaryChanged) return;
     lastAppliedSignature = signature;
-    if (!settings.enabled) {
+    if (glossaryChanged) translationManager?.invalidateGlossaryCaches();
+    if (!effective.enabled) {
       domTranslator?.stop({ restore: true });
       captionManager?.stop({ restore: true });
       return;
     }
-    domTranslator?.updateSettings(settings);
-    captionManager?.updateSettings(settings);
+    domTranslator?.updateSettings(effective);
+    captionManager?.updateSettings(effective);
+    if (glossaryChanged && domTranslator?.running) domTranslator.queueFullRescan();
   }
 
   // Back from the background, offline or the back/forward cache: retry what failed and look again.
@@ -227,7 +236,7 @@
     if (!currentSettings?.enabled) return;
     if (location.href === lastUrl) return;
     lastUrl = location.href;
-    const settings = settingsManager.getSettings();
+    const settings = withGlossaryRevision(settingsManager.getSettings());
     currentSettings = settings;
     applyLanguage(settings);
     if (domTranslator && !domTranslator.running) {

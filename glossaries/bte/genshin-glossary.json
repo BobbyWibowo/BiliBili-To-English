@@ -1,0 +1,2595 @@
+{
+  "schema": "bte-glossary",
+  "schemaVersion": 1,
+  "id": "genshin-glossary",
+  "name": "Genshin Impact",
+  "targetLanguage": "en",
+  "entries": [
+    {
+      "source": "爱诺",
+      "target": "Aino",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "阿贝多",
+      "target": "Albedo",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "艾尔海森",
+      "target": "Alhaitham",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "埃洛伊",
+      "target": "Aloy",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "阿罗夏",
+      "target": "Alyosha",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "安柏",
+      "target": "Amber",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "安娜丝塔夏",
+      "target": "Anastasya",
+      "confidence": 0.99,
+      "group": "characters"
+    },
+    {
+      "source": "荒泷一斗",
+      "target": "Arataki Itto",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "阿蕾奇诺",
+      "target": "Arlecchino",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "白术",
+      "target": "Baizhu",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "芭芭拉",
+      "target": "Barbara",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "北斗",
+      "target": "Beidou",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "班尼特",
+      "target": "Bennett",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "坎蒂丝",
+      "target": "Candace",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "夏洛蒂",
+      "target": "Charlotte",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "恰斯卡",
+      "target": "Chasca",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "夏沃蕾",
+      "target": "Chevreuse",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "千织",
+      "target": "Chiori",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "重云",
+      "target": "Chongyun",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "茜特菈莉",
+      "target": "Citlali",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "克洛琳德",
+      "target": "Clorinde",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "柯莱",
+      "target": "Collei",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "哥伦比娅",
+      "target": "Columbina",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "赛诺",
+      "target": "Cyno",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "塔利雅",
+      "target": "Dahlia",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "达妮卡",
+      "target": "Danica",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "迪希雅",
+      "target": "Dehya",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "迪卢克",
+      "target": "Diluc",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "迪奥娜",
+      "target": "Diona",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "多莉",
+      "target": "Dori",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "杜林",
+      "target": "Durin",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "艾梅莉埃",
+      "target": "Emilie",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "爱可菲",
+      "target": "Escoffier",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "优菈",
+      "target": "Eula",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "珐露珊",
+      "target": "Faruzan",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "菲谢尔",
+      "target": "Fischl",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "菲林斯",
+      "target": "Flins",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "菲米尼",
+      "target": "Freminet",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "芙宁娜",
+      "target": "Furina",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "嘉明",
+      "target": "Gaming",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "甘雨",
+      "target": "Ganyu",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "五郎",
+      "target": "Gorou",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "胡桃",
+      "target": "Hu Tao",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "伊安珊",
+      "target": "Iansan",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "伊法",
+      "target": "Ifa",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "叶洛亚",
+      "target": "Illuga",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "伊涅芙",
+      "target": "Ineffa",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "雅珂达",
+      "target": "Jahoda",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "琴",
+      "target": "Jean",
+      "confidence": 0.2,
+      "group": "characters"
+    },
+    {
+      "source": "卡齐娜",
+      "target": "Kachina",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "枫原万叶",
+      "target": "Kaedehara Kazuha",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "凯亚",
+      "target": "Kaeya",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "神里绫华",
+      "target": "Kamisato Ayaka",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "神里绫人",
+      "target": "Kamisato Ayato",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "卡维",
+      "target": "Kaveh",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "刻晴",
+      "target": "Keqing",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "基尼奇",
+      "target": "Kinich",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "绮良良",
+      "target": "Kirara",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "可莉",
+      "target": "Klee",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "九条裟罗",
+      "target": "Kujou Sara",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "久岐忍",
+      "target": "Kuki Shinobu",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "蓝砚",
+      "target": "Lan Yan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "菈乌玛",
+      "target": "Lauma",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "莱依拉",
+      "target": "Layla",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "莉奈娅",
+      "target": "Linnea",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "丽莎",
+      "target": "Lisa",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "洛恩",
+      "target": "Lohen",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "琳妮特",
+      "target": "Lynette",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "林尼",
+      "target": "Lyney",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "奇偶·男性",
+      "target": "Manekin",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "奇偶·女性",
+      "target": "Manekina",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "玛薇卡",
+      "target": "Mavuika",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "米卡",
+      "target": "Mika",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "米提亚",
+      "target": "Mitya",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "莫娜",
+      "target": "Mona",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "玛拉妮",
+      "target": "Mualani",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "纳西妲",
+      "target": "Nahida",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "娜维娅",
+      "target": "Navia",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "奈芙尔",
+      "target": "Nefer",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "那维莱特",
+      "target": "Neuvillette",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "尼可",
+      "target": "Nicole",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "妮露",
+      "target": "Nilou",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "凝光",
+      "target": "Ningguang",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "诺艾尔",
+      "target": "Noelle",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "奥黛塔",
+      "target": "Odette",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "欧洛伦",
+      "target": "Ororon",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "布伦妮",
+      "target": "Prune",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "七七",
+      "target": "Qiqi",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "雷电将军",
+      "target": "Raiden Shogun",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "雷泽",
+      "target": "Razor",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "罗莎莉亚",
+      "target": "Rosaria",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "桑多涅",
+      "target": "Sandrone",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "珊瑚宫心海",
+      "target": "Sangonomiya Kokomi",
+      "confidence": 0.99,
+      "group": "characters"
+    },
+    {
+      "source": "早柚",
+      "target": "Sayu",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "赛索斯",
+      "target": "Sethos",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "申鹤",
+      "target": "Shenhe",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "鹿野院平藏",
+      "target": "Shikanoin Heizou",
+      "confidence": 0.99,
+      "group": "characters"
+    },
+    {
+      "source": "希格雯",
+      "target": "Sigewinne",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "丝柯克",
+      "target": "Skirk",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "砂糖",
+      "target": "Sucrose",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "达达利亚",
+      "target": "Tartaglia",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "托马",
+      "target": "Thoma",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "提纳里",
+      "target": "Tighnari",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "旅行者",
+      "target": "Traveler",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "瓦列里",
+      "target": "Valeriy",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "瓦雷莎",
+      "target": "Varesa",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "法尔伽",
+      "target": "Varka",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "温迪",
+      "target": "Venti",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "薇斯纳",
+      "target": "Vesna",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "沃雅妮莎",
+      "target": "Vodyanitsa",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "流浪者",
+      "target": "Wanderer",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "莱欧斯利",
+      "target": "Wriothesley",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "香菱",
+      "target": "Xiangling",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "闲云",
+      "target": "Xianyun",
+      "confidence": 0.35,
+      "group": "characters"
+    },
+    {
+      "source": "魈",
+      "target": "Xiao",
+      "confidence": 0.2,
+      "group": "characters"
+    },
+    {
+      "source": "希诺宁",
+      "target": "Xilonen",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "行秋",
+      "target": "Xingqiu",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "辛焱",
+      "target": "Xinyan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "八重神子",
+      "target": "Yae Miko",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "烟绯",
+      "target": "Yanfei",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "瑶瑶",
+      "target": "Yaoyao",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "夜兰",
+      "target": "Yelan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "宵宫",
+      "target": "Yoimiya",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "梦见月瑞希",
+      "target": "Yumemizuki Mizuki",
+      "confidence": 0.99,
+      "group": "characters"
+    },
+    {
+      "source": "云堇",
+      "target": "Yun Jin",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "钟离",
+      "target": "Zhongli",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "兹白",
+      "target": "Zibai",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "荒泷",
+      "target": "Arataki",
+      "confidence": 0.55,
+      "group": "nameParts"
+    },
+    {
+      "source": "绫华",
+      "target": "Ayaka",
+      "confidence": 0.4,
+      "group": "nameParts"
+    },
+    {
+      "source": "绫人",
+      "target": "Ayato",
+      "confidence": 0.4,
+      "group": "nameParts"
+    },
+    {
+      "source": "平藏",
+      "target": "Heizou",
+      "confidence": 0.35,
+      "group": "nameParts"
+    },
+    {
+      "source": "胡",
+      "target": "Hu",
+      "confidence": 0.15,
+      "group": "nameParts"
+    },
+    {
+      "source": "一斗",
+      "target": "Itto",
+      "confidence": 0.25,
+      "group": "nameParts"
+    },
+    {
+      "source": "堇",
+      "target": "Jin",
+      "confidence": 0.18,
+      "group": "nameParts"
+    },
+    {
+      "source": "枫原",
+      "target": "Kaedehara",
+      "confidence": 0.5,
+      "group": "nameParts"
+    },
+    {
+      "source": "神里",
+      "target": "Kamisato",
+      "confidence": 0.45,
+      "group": "nameParts"
+    },
+    {
+      "source": "万叶",
+      "target": "Kazuha",
+      "confidence": 0.3,
+      "group": "nameParts"
+    },
+    {
+      "source": "心海",
+      "target": "Kokomi",
+      "confidence": 0.35,
+      "group": "nameParts"
+    },
+    {
+      "source": "九条",
+      "target": "Kujou",
+      "confidence": 0.3,
+      "group": "nameParts"
+    },
+    {
+      "source": "久岐",
+      "target": "Kuki",
+      "confidence": 0.45,
+      "group": "nameParts"
+    },
+    {
+      "source": "蓝",
+      "target": "Lan",
+      "confidence": 0.15,
+      "group": "nameParts"
+    },
+    {
+      "source": "神子",
+      "target": "Miko",
+      "confidence": 0.25,
+      "group": "nameParts"
+    },
+    {
+      "source": "瑞希",
+      "target": "Mizuki",
+      "confidence": 0.4,
+      "group": "nameParts"
+    },
+    {
+      "source": "雷电",
+      "target": "Raiden",
+      "confidence": 0.28,
+      "group": "nameParts"
+    },
+    {
+      "source": "珊瑚宫",
+      "target": "Sangonomiya",
+      "confidence": 0.72,
+      "group": "nameParts"
+    },
+    {
+      "source": "裟罗",
+      "target": "Sara",
+      "confidence": 0.4,
+      "group": "nameParts"
+    },
+    {
+      "source": "鹿野院",
+      "target": "Shikanoin",
+      "confidence": 0.86,
+      "group": "nameParts"
+    },
+    {
+      "source": "忍",
+      "target": "Shinobu",
+      "confidence": 0.12,
+      "group": "nameParts"
+    },
+    {
+      "source": "将军",
+      "target": "Shogun",
+      "confidence": 0.15,
+      "group": "nameParts"
+    },
+    {
+      "source": "桃",
+      "target": "Tao",
+      "confidence": 0.2,
+      "group": "nameParts"
+    },
+    {
+      "source": "八重",
+      "target": "Yae",
+      "confidence": 0.28,
+      "group": "nameParts"
+    },
+    {
+      "source": "砚",
+      "target": "Yan",
+      "confidence": 0.2,
+      "group": "nameParts"
+    },
+    {
+      "source": "梦见月",
+      "target": "Yumemizuki",
+      "confidence": 0.5,
+      "group": "nameParts"
+    },
+    {
+      "source": "云",
+      "target": "Yun",
+      "confidence": 0.15,
+      "group": "nameParts"
+    },
+    {
+      "source": "风",
+      "target": "Anemo",
+      "confidence": 0.15,
+      "group": "elements"
+    },
+    {
+      "source": "风元素",
+      "target": "Anemo",
+      "confidence": 0.9,
+      "group": "elements"
+    },
+    {
+      "source": "冰",
+      "target": "Cryo",
+      "confidence": 0.15,
+      "group": "elements"
+    },
+    {
+      "source": "冰元素",
+      "target": "Cryo",
+      "confidence": 0.9,
+      "group": "elements"
+    },
+    {
+      "source": "草",
+      "target": "Dendro",
+      "confidence": 0.15,
+      "group": "elements"
+    },
+    {
+      "source": "草元素",
+      "target": "Dendro",
+      "confidence": 0.9,
+      "group": "elements"
+    },
+    {
+      "source": "雷",
+      "target": "Electro",
+      "confidence": 0.15,
+      "group": "elements"
+    },
+    {
+      "source": "雷元素",
+      "target": "Electro",
+      "confidence": 0.9,
+      "group": "elements"
+    },
+    {
+      "source": "元素",
+      "target": "Element",
+      "confidence": 0.45,
+      "group": "elements"
+    },
+    {
+      "source": "岩",
+      "target": "Geo",
+      "confidence": 0.15,
+      "group": "elements"
+    },
+    {
+      "source": "岩元素",
+      "target": "Geo",
+      "confidence": 0.9,
+      "group": "elements"
+    },
+    {
+      "source": "水",
+      "target": "Hydro",
+      "confidence": 0.15,
+      "group": "elements"
+    },
+    {
+      "source": "水元素",
+      "target": "Hydro",
+      "confidence": 0.9,
+      "group": "elements"
+    },
+    {
+      "source": "火",
+      "target": "Pyro",
+      "confidence": 0.15,
+      "group": "elements"
+    },
+    {
+      "source": "火元素",
+      "target": "Pyro",
+      "confidence": 0.9,
+      "group": "elements"
+    },
+    {
+      "source": "超激化",
+      "target": "Aggravate",
+      "confidence": 0.88,
+      "group": "reactions"
+    },
+    {
+      "source": "增幅反应",
+      "target": "Amplifying Reaction",
+      "confidence": 0.88,
+      "group": "reactions"
+    },
+    {
+      "source": "绽放",
+      "target": "Bloom",
+      "confidence": 0.4,
+      "group": "reactions"
+    },
+    {
+      "source": "烈绽放",
+      "target": "Burgeon",
+      "confidence": 0.9,
+      "group": "reactions"
+    },
+    {
+      "source": "燃烧",
+      "target": "Burning",
+      "confidence": 0.35,
+      "group": "reactions"
+    },
+    {
+      "source": "激化反应",
+      "target": "Catalyze Reaction",
+      "confidence": 0.88,
+      "group": "reactions"
+    },
+    {
+      "source": "结晶",
+      "target": "Crystallize",
+      "confidence": 0.4,
+      "group": "reactions"
+    },
+    {
+      "source": "感电",
+      "target": "Electro-Charged",
+      "confidence": 0.4,
+      "group": "reactions"
+    },
+    {
+      "source": "元素反应",
+      "target": "Elemental Reaction",
+      "confidence": 0.94,
+      "group": "reactions"
+    },
+    {
+      "source": "冻结",
+      "target": "Frozen",
+      "confidence": 0.35,
+      "group": "reactions"
+    },
+    {
+      "source": "超绽放",
+      "target": "Hyperbloom",
+      "confidence": 0.9,
+      "group": "reactions"
+    },
+    {
+      "source": "月曜反应",
+      "target": "Lunar Reaction",
+      "confidence": 0.9,
+      "group": "reactions"
+    },
+    {
+      "source": "月绽放",
+      "target": "Lunar-Bloom",
+      "confidence": 0.92,
+      "group": "reactions"
+    },
+    {
+      "source": "月感电",
+      "target": "Lunar-Charged",
+      "confidence": 0.92,
+      "group": "reactions"
+    },
+    {
+      "source": "月结晶",
+      "target": "Lunar-Crystallize",
+      "confidence": 0.92,
+      "group": "reactions"
+    },
+    {
+      "source": "融化",
+      "target": "Melt",
+      "confidence": 0.35,
+      "group": "reactions"
+    },
+    {
+      "source": "超载",
+      "target": "Overloaded",
+      "confidence": 0.4,
+      "group": "reactions"
+    },
+    {
+      "source": "原激化",
+      "target": "Quicken",
+      "confidence": 0.9,
+      "group": "reactions"
+    },
+    {
+      "source": "碎冰",
+      "target": "Shatter",
+      "confidence": 0.4,
+      "group": "reactions"
+    },
+    {
+      "source": "蔓激化",
+      "target": "Spread",
+      "confidence": 0.9,
+      "group": "reactions"
+    },
+    {
+      "source": "星烁反应",
+      "target": "Stellar Glimmer Reaction",
+      "confidence": 0.92,
+      "group": "reactions"
+    },
+    {
+      "source": "星扩散",
+      "target": "Stellar Swirl",
+      "confidence": 0.9,
+      "group": "reactions"
+    },
+    {
+      "source": "星超导",
+      "target": "Stellar-Conduct",
+      "confidence": 0.92,
+      "group": "reactions"
+    },
+    {
+      "source": "超导",
+      "target": "Superconduct",
+      "confidence": 0.4,
+      "group": "reactions"
+    },
+    {
+      "source": "扩散",
+      "target": "Swirl",
+      "confidence": 0.35,
+      "group": "reactions"
+    },
+    {
+      "source": "剧变反应",
+      "target": "Transformative Reaction",
+      "confidence": 0.9,
+      "group": "reactions"
+    },
+    {
+      "source": "蒸发",
+      "target": "Vaporize",
+      "confidence": 0.35,
+      "group": "reactions"
+    },
+    {
+      "source": "远古圣山",
+      "target": "Ancient Sacred Mountain",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "阿卡狄亚",
+      "target": "Arcadia",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "阿陀河谷",
+      "target": "Ardravi Valley",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "善见地",
+      "target": "Ashavan Realm",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "烟硌山峰",
+      "target": "Ashveil Peak",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "安饶之野",
+      "target": "Atocpan",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "道成林",
+      "target": "Avidya Forest",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "万火之瓯",
+      "target": "Basin of Unnumbered Flames",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "白露区",
+      "target": "Belleau Region",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "苍晶区",
+      "target": "Beryl Region",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "碧水原",
+      "target": "Bishui Plain",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "明冠山地",
+      "target": "Brightcrown Mountains",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "白夜国",
+      "target": "Byakuyakoku",
+      "confidence": 0.9,
+      "group": "nations"
+    },
+    {
+      "source": "沉玉谷·南陵",
+      "target": "Chenyu Vale: Southern Mountain",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "沉玉谷·上谷",
+      "target": "Chenyu Vale: Upper Vale",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "奇琴乌图",
+      "target": "Chichen Uctokah",
+      "confidence": 0.94,
+      "group": "nations"
+    },
+    {
+      "source": "踞石山",
+      "target": "Coatepec Mountain",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "枫丹廷区",
+      "target": "Court of Fontaine Region",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "月之暗面",
+      "target": "Dark Side of the Moon",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "德尔斐·皮托呢",
+      "target": "Delphi Pytho",
+      "confidence": 0.88,
+      "group": "nations"
+    },
+    {
+      "source": "千壑沙地",
+      "target": "Desert of Hadramaveth",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "龙脊雪山",
+      "target": "Dragonspine",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "杜南纳深坑",
+      "target": "Dunanna Pit",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "悠悠度假村",
+      "target": "Easybreeze Holiday Resort",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "渊下宫",
+      "target": "Enkanomiya",
+      "confidence": 0.94,
+      "group": "nations"
+    },
+    {
+      "source": "伊黎耶林区",
+      "target": "Erinnyes Forest",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "永凝冻土",
+      "target": "Everfrozen Earth",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "霜殛寒峰",
+      "target": "Fellfrost Peak",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "焰羽谷",
+      "target": "Flamefeather Valley",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "枫丹",
+      "target": "Fontaine",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "枫丹动能工程科学研究院区",
+      "target": "Fontaine Research Institute of Kinetic Energy Engineering Region",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "风啸山坡",
+      "target": "Galesong Hill",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "荒石苍漠",
+      "target": "Gavireh Lajavard",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "金苹果群岛",
+      "target": "Golden Apple Archipelago",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "雾海群岛",
+      "target": "Haar Islands",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "希汐岛",
+      "target": "Hiisi Island",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "亥珀波瑞亚",
+      "target": "Hyperborea",
+      "confidence": 0.96,
+      "group": "nations"
+    },
+    {
+      "source": "列柱沙原",
+      "target": "Hypostyle Desert",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "稻妻",
+      "target": "Inazuma",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "神无冢",
+      "target": "Kannazuka",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "坎瑞亚",
+      "target": "Khaenri'ah",
+      "confidence": 0.94,
+      "group": "nations"
+    },
+    {
+      "source": "下风蚀地",
+      "target": "Land of Lower Setekh",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "上风蚀地",
+      "target": "Land of Upper Setekh",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "琅玕",
+      "target": "Lang-Gan",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "伦波岛",
+      "target": "Lempo Isle",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "黎翡区",
+      "target": "Liffey Region",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "璃沙郊",
+      "target": "Lisha",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "璃月",
+      "target": "Liyue",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "护世森",
+      "target": "Lokapala Jungle",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "失落的苗圃",
+      "target": "Lost Nursery",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "月之高地",
+      "target": "Lunar Highlands",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "珉林",
+      "target": "Minlin",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "蒙德",
+      "target": "Mondstadt",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "月荡海",
+      "target": "Moontide Sea",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "莫尔泰区",
+      "target": "Morte Region",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "来歆山",
+      "target": "Mt. Laixin",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "鸣神岛",
+      "target": "Narukami Island",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "纳塔",
+      "target": "Natlan",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "纳塔兰提亚",
+      "target": "Natlantea",
+      "confidence": 0.94,
+      "group": "nations"
+    },
+    {
+      "source": "挪德卡莱",
+      "target": "Nod-Krai",
+      "confidence": 0.96,
+      "group": "nations"
+    },
+    {
+      "source": "诺思托伊区",
+      "target": "Nostoi Region",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "新基捷城",
+      "target": "Novokitezhgrad",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "奥奇卡纳塔",
+      "target": "Ochkanatlan",
+      "confidence": 0.94,
+      "group": "nations"
+    },
+    {
+      "source": "旧蒙德",
+      "target": "Old Mondstadt",
+      "confidence": 0.88,
+      "group": "nations"
+    },
+    {
+      "source": "帕哈岛",
+      "target": "Paha Isle",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "琼玑野",
+      "target": "Qiongji Estuary",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "翘枝崖",
+      "target": "Quahuacan Cliff",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "浮罗囿",
+      "target": "Realm of Farakhkert",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "雷穆利亚",
+      "target": "Remuria",
+      "confidence": 0.94,
+      "group": "nations"
+    },
+    {
+      "source": "芬德尼尔",
+      "target": "Sal Vindagnyr",
+      "confidence": 0.86,
+      "group": "nations"
+    },
+    {
+      "source": "沙尔·芬德尼尔",
+      "target": "Sal Vindagnyr",
+      "confidence": 0.88,
+      "group": "nations"
+    },
+    {
+      "source": "旧日之海",
+      "target": "Sea of Bygone Eras",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "云来海",
+      "target": "Sea of Clouds",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "切片辖域・陶",
+      "target": "Segment-Domain Tau",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "清籁岛",
+      "target": "Seirai Island",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "希穆兰卡",
+      "target": "Simulanka",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "至冬",
+      "target": "Snezhnaya",
+      "confidence": 0.5,
+      "group": "nations"
+    },
+    {
+      "source": "坠星山谷",
+      "target": "Starfell Valley",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "须弥",
+      "target": "Sumeru",
+      "confidence": 0.5,
+      "group": "nations"
+    },
+    {
+      "source": "空之神殿",
+      "target": "Temple of Space",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "特诺奇兹托克",
+      "target": "Tenochtzitoc",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "坚岩隘谷",
+      "target": "Tequemecan Valley",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "提瓦特",
+      "target": "Teyvat",
+      "confidence": 0.95,
+      "group": "nations"
+    },
+    {
+      "source": "镜璧山",
+      "target": "Tezcatepetonco Range",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "层岩巨渊",
+      "target": "The Chasm",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "涌流地",
+      "target": "Toyac Springs",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "鹤观",
+      "target": "Tsurumi Island",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "地下矿区",
+      "target": "Underground Mines",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "琉形蜃境",
+      "target": "Veluriyam Mirage",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "二净甸",
+      "target": "Vissudha Field",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "虚海望",
+      "target": "Voidsea Outlook",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "古兽冰原",
+      "target": "Volkodlak Tundra",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "海祇岛",
+      "target": "Watatsumi Island",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "逐浪野",
+      "target": "Wavechaser Plain",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "白桦雪葬地",
+      "target": "White Birch Snowgrave",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "风息山",
+      "target": "Windrest Peak",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "苍风高地",
+      "target": "Windwail Highland",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "如翼之峰",
+      "target": "Wingspan Peak",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "八酝岛",
+      "target": "Yashiori Island",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "阿克西妮娅",
+      "target": "Aksinya",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "阿兰·吉约丹",
+      "target": "Alain Guillotin",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "爱丽丝",
+      "target": "Alice",
+      "confidence": 0.85,
+      "group": "npcs"
+    },
+    {
+      "source": "阿那卡尔西",
+      "target": "Anacharsis",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "安德留斯",
+      "target": "Andrius",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "安弗塔斯",
+      "target": "Anfortas",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "阿佩普",
+      "target": "Apep",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "兰那罗",
+      "target": "Aranara",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "浅濑响",
+      "target": "Asase Hibiki",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "阿斯莫代",
+      "target": "Asmoday",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "阿扎尔",
+      "target": "Azar",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "若陀龙王",
+      "target": "Azhdaha",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "巴巴托斯",
+      "target": "Barbatos",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "芭比洛斯",
+      "target": "Barbeloth",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "巴尔泽布",
+      "target": "Beelzebul",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "白沙皇",
+      "target": "Belyi Tsar",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "弥怒",
+      "target": "Bonanus",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "浮舍",
+      "target": "Bosacius",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "布耶尔",
+      "target": "Buer",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "卡雷斯",
+      "target": "Callas",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "卡侬",
+      "target": "Canon",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "卡利贝尔",
+      "target": "Caribert",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "卡特·谢尔比乌斯",
+      "target": "Carter Scherbius",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "卡特皮拉",
+      "target": "Caterpillar",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "克洛达尔",
+      "target": "Chlothar",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "楚古诺夫",
+      "target": "Chugunov",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "葵可",
+      "target": "Chuychu",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "克雷薇",
+      "target": "Clervie",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "克利普斯",
+      "target": "Crepus",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "库嘉维娜",
+      "target": "Crucabena",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "戴因斯雷布",
+      "target": "Dainsleif",
+      "confidence": 0.99,
+      "group": "npcs"
+    },
+    {
+      "source": "迭卡拉庇安",
+      "target": "Decarabian",
+      "confidence": 0.99,
+      "group": "npcs"
+    },
+    {
+      "source": "蒂莱尔",
+      "target": "Direidyth",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "迪娜泽黛",
+      "target": "Dunyarzad",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "特瓦林",
+      "target": "Dvalin",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "厄歌莉娅",
+      "target": "Egeria",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "雷电影",
+      "target": "Ei",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "厄里那斯",
+      "target": "Elynas",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "渊上",
+      "target": "Enjou",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "芙卡洛斯",
+      "target": "Focalors",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "花神",
+      "target": "Goddess of Flowers",
+      "confidence": 0.35,
+      "group": "npcs"
+    },
+    {
+      "source": "大慈树王",
+      "target": "Greater Lord Rukkhadevata",
+      "confidence": 0.95,
+      "group": "npcs"
+    },
+    {
+      "source": "归终",
+      "target": "Guizhong",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "锅巴",
+      "target": "Guoba",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "赫布里穆",
+      "target": "Haborym",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "哈夫丹",
+      "target": "Halfdan",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "花散里",
+      "target": "Hanachirusato",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "赫乌莉亚",
+      "target": "Havria",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "天理",
+      "target": "Heavenly Principles",
+      "confidence": 0.45,
+      "group": "npcs"
+    },
+    {
+      "source": "卡皮塔诺",
+      "target": "Il Capitano",
+      "confidence": 0.94,
+      "group": "npcs"
+    },
+    {
+      "source": "多托雷",
+      "target": "Il Dottore",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "应达",
+      "target": "Indarias",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "伊斯塔露",
+      "target": "Istaroth",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "雅各布·英戈德",
+      "target": "Jakob Ingold",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "婕德",
+      "target": "Jeht",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "菅名卡帕奇莉",
+      "target": "Kanna Kapatcir",
+      "confidence": 0.99,
+      "group": "npcs"
+    },
+    {
+      "source": "凯瑟琳",
+      "target": "Katheryne",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "赤王",
+      "target": "King Deshret",
+      "confidence": 0.5,
+      "group": "npcs"
+    },
+    {
+      "source": "狐斋宫",
+      "target": "Kitsune Saiguu",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "库库尔坎",
+      "target": "Kukulkan",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "罗莎琳",
+      "target": "La Signora",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "女士",
+      "target": "La Signora",
+      "confidence": 0.18,
+      "group": "npcs"
+    },
+    {
+      "source": "席诺拉",
+      "target": "La Signora",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "小吉祥草王",
+      "target": "Lesser Lord Kusanali",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "立本",
+      "target": "Liben",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "利露帕尔",
+      "target": "Liloupar",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "萍姥姥",
+      "target": "Madame Ping",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "雷电真",
+      "target": "Makoto",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "马科修斯",
+      "target": "Marchosius",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "玛丽安",
+      "target": "Mary-Ann",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "伐难",
+      "target": "Menogias",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "御舆千代",
+      "target": "Mikoshi Chiyo",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "理水叠山真君",
+      "target": "Moon Carver",
+      "confidence": 0.99,
+      "group": "npcs"
+    },
+    {
+      "source": "摩拉克斯",
+      "target": "Morax",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "削月筑阳真君",
+      "target": "Mountain Shaper",
+      "confidence": 0.99,
+      "group": "npcs"
+    },
+    {
+      "source": "纳贝里士",
+      "target": "Naberius",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "娜布·玛莉卡塔",
+      "target": "Nabu Malikata",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "尼伯龙根",
+      "target": "Nibelung",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "奥奇坎",
+      "target": "Och-Kan",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "奥罗巴斯",
+      "target": "Orobashi",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "奥赛尔",
+      "target": "Osial",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "派蒙",
+      "target": "Paimon",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "潘塔罗涅",
+      "target": "Pantalone",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "铜雀",
+      "target": "Pervases",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "法涅斯",
+      "target": "Phanes",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "皮耶罗",
+      "target": "Pierro",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "原初的那一位",
+      "target": "Primordial One",
+      "confidence": 0.96,
+      "group": "npcs"
+    },
+    {
+      "source": "普契涅拉",
+      "target": "Pulcinella",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "拉娜",
+      "target": "Rana",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "雷穆斯",
+      "target": "Remus",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "雷内",
+      "target": "Rene",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "岩王帝君",
+      "target": "Rex Lapis",
+      "confidence": 0.95,
+      "group": "npcs"
+    },
+    {
+      "source": "莱茵多特",
+      "target": "Rhinedottir",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "若娜瓦",
+      "target": "Ronova",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "鲁斯坦",
+      "target": "Rostam",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "死之执政",
+      "target": "Ruler of Death",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "生之执政",
+      "target": "Ruler of Life",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "空之执政",
+      "target": "Ruler of Space",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "时间之执政",
+      "target": "Ruler of Time",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "阿瑠",
+      "target": "Ruu",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "桑哈杰",
+      "target": "Sanhaj",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "笹百合",
+      "target": "Sasayuri",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "西摩尔",
+      "target": "Seymour",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "移霄导天真君",
+      "target": "Skybracer",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "天理的维系者",
+      "target": "Sustainer of Heavenly Principles",
+      "confidence": 0.98,
+      "group": "npcs"
+    },
+    {
+      "source": "哲平",
+      "target": "Teppei",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "蒂玛乌斯",
+      "target": "Timaeus",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "提米",
+      "target": "Timmie",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "冰神",
+      "target": "Tsaritsa",
+      "confidence": 0.3,
+      "group": "npcs"
+    },
+    {
+      "source": "冰之女皇",
+      "target": "Tsaritsa",
+      "confidence": 0.95,
+      "group": "npcs"
+    },
+    {
+      "source": "温妮莎",
+      "target": "Vennessa",
+      "confidence": 0.9,
+      "group": "npcs"
+    },
+    {
+      "source": "维查玛",
+      "target": "Vichama",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "希巴拉克",
+      "target": "Xbalanque",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "修库特尔",
+      "target": "Xiuhcoatl",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "志琼",
+      "target": "Zhiqiong",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "相遇之缘",
+      "target": "Acquaint Fate",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "冒险阅历",
+      "target": "Adventure EXP",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "冒险等阶",
+      "target": "Adventure Rank",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "纪行",
+      "target": "Battle Pass",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "好感经验",
+      "target": "Companionship EXP",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "浓缩树脂",
+      "target": "Condensed Resin",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "命之座",
+      "target": "Constellation",
+      "confidence": 0.92,
+      "group": "generic"
+    },
+    {
+      "source": "脆弱树脂",
+      "target": "Fragile Resin",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "创世结晶",
+      "target": "Genesis Crystal",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "原神",
+      "target": "Genshin Impact",
+      "confidence": 1,
+      "group": "generic"
+    },
+    {
+      "source": "纠缠之缘",
+      "target": "Intertwined Fate",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "无主的星尘",
+      "target": "Masterless Stardust",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "无主的星辉",
+      "target": "Masterless Starglitter",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "摩拉",
+      "target": "Mora",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "原粹树脂",
+      "target": "Original Resin",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "原石",
+      "target": "Primogem",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "洞天宝钱",
+      "target": "Realm Currency",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "须臾树脂",
+      "target": "Transient Resin",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "神之眼",
+      "target": "Vision",
+      "confidence": 0.92,
+      "group": "generic"
+    },
+    {
+      "source": "祈愿",
+      "target": "Wish",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "世界等级",
+      "target": "World Level",
+      "confidence": 0.97,
+      "group": "generic"
+    }
+  ]
+}

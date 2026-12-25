@@ -14,10 +14,18 @@ describe("popup i18n locale parity", () => {
       expect(Object.keys(entries).sort(), locale).toEqual(baseKeys);
     }
     expect(locales.en).toMatchObject({
-      hoyoverseGlossary: "HoYoverse glossary",
+      glossary: "Glossaries",
+      glossaryHint: "Import glossary JSON files to replace known Chinese terms before sending text to translation services.",
+      glossaryImport: "Import JSON",
+      glossaryImportTab: "Import JSON in new tab",
+      glossaryBrowse: "Browse glossaries",
+      glossaryLimits: "Limits: up to 50 glossaries, 10,000 entries each, 50,000 entries total, and 5 MB per JSON file.",
+      glossaryEmpty: "No glossaries imported.",
+      glossaryEntries: "Entries: {count}",
       serviceOrderHint: "Drag to reorder. Enabled services are tried from top to bottom.",
       serviceRequired: "Keep at least one service enabled.",
     });
+    expect(locales.en.hoyoverseGlossary).toBeUndefined();
     expect(locales.en.fallbackGoogle).toBeUndefined();
     expect(locales.en.fallbackMicrosoft).toBeUndefined();
     expect(locales.en.svcAuto).toBeUndefined();

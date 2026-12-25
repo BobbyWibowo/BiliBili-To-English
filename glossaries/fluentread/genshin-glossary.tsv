@@ -1,0 +1,296 @@
+source	target	src_lng	tgt_lng
+阿贝多	Albedo	zh-CN	en
+艾尔海森	Alhaitham	zh-CN	en
+埃洛伊	Aloy	zh-CN	en
+阿罗夏	Alyosha	zh-CN	en
+安娜丝塔夏	Anastasya	zh-CN	en
+荒泷一斗	Arataki Itto	zh-CN	en
+阿蕾奇诺	Arlecchino	zh-CN	en
+芭芭拉	Barbara	zh-CN	en
+班尼特	Bennett	zh-CN	en
+坎蒂丝	Candace	zh-CN	en
+夏洛蒂	Charlotte	zh-CN	en
+恰斯卡	Chasca	zh-CN	en
+夏沃蕾	Chevreuse	zh-CN	en
+茜特菈莉	Citlali	zh-CN	en
+克洛琳德	Clorinde	zh-CN	en
+哥伦比娅	Columbina	zh-CN	en
+塔利雅	Dahlia	zh-CN	en
+达妮卡	Danica	zh-CN	en
+迪希雅	Dehya	zh-CN	en
+迪卢克	Diluc	zh-CN	en
+迪奥娜	Diona	zh-CN	en
+艾梅莉埃	Emilie	zh-CN	en
+爱可菲	Escoffier	zh-CN	en
+珐露珊	Faruzan	zh-CN	en
+菲谢尔	Fischl	zh-CN	en
+菲林斯	Flins	zh-CN	en
+菲米尼	Freminet	zh-CN	en
+芙宁娜	Furina	zh-CN	en
+伊安珊	Iansan	zh-CN	en
+叶洛亚	Illuga	zh-CN	en
+伊涅芙	Ineffa	zh-CN	en
+雅珂达	Jahoda	zh-CN	en
+卡齐娜	Kachina	zh-CN	en
+枫原万叶	Kaedehara Kazuha	zh-CN	en
+神里绫华	Kamisato Ayaka	zh-CN	en
+神里绫人	Kamisato Ayato	zh-CN	en
+基尼奇	Kinich	zh-CN	en
+绮良良	Kirara	zh-CN	en
+九条裟罗	Kujou Sara	zh-CN	en
+久岐忍	Kuki Shinobu	zh-CN	en
+菈乌玛	Lauma	zh-CN	en
+莱依拉	Layla	zh-CN	en
+莉奈娅	Linnea	zh-CN	en
+琳妮特	Lynette	zh-CN	en
+玛薇卡	Mavuika	zh-CN	en
+米提亚	Mitya	zh-CN	en
+玛拉妮	Mualani	zh-CN	en
+纳西妲	Nahida	zh-CN	en
+娜维娅	Navia	zh-CN	en
+奈芙尔	Nefer	zh-CN	en
+那维莱特	Neuvillette	zh-CN	en
+诺艾尔	Noelle	zh-CN	en
+奥黛塔	Odette	zh-CN	en
+欧洛伦	Ororon	zh-CN	en
+布伦妮	Prune	zh-CN	en
+雷电将军	Raiden Shogun	zh-CN	en
+罗莎莉亚	Rosaria	zh-CN	en
+桑多涅	Sandrone	zh-CN	en
+珊瑚宫心海	Sangonomiya Kokomi	zh-CN	en
+赛索斯	Sethos	zh-CN	en
+鹿野院平藏	Shikanoin Heizou	zh-CN	en
+希格雯	Sigewinne	zh-CN	en
+丝柯克	Skirk	zh-CN	en
+达达利亚	Tartaglia	zh-CN	en
+提纳里	Tighnari	zh-CN	en
+瓦列里	Valeriy	zh-CN	en
+瓦雷莎	Varesa	zh-CN	en
+法尔伽	Varka	zh-CN	en
+薇斯纳	Vesna	zh-CN	en
+沃雅妮莎	Vodyanitsa	zh-CN	en
+莱欧斯利	Wriothesley	zh-CN	en
+希诺宁	Xilonen	zh-CN	en
+八重神子	Yae Miko	zh-CN	en
+梦见月瑞希	Yumemizuki Mizuki	zh-CN	en
+鹿野院	Shikanoin	zh-CN	en
+风元素	Anemo	zh-CN	en
+冰元素	Cryo	zh-CN	en
+草元素	Dendro	zh-CN	en
+雷元素	Electro	zh-CN	en
+岩元素	Geo	zh-CN	en
+水元素	Hydro	zh-CN	en
+火元素	Pyro	zh-CN	en
+超激化	Aggravate	zh-CN	en
+增幅反应	Amplifying Reaction	zh-CN	en
+烈绽放	Burgeon	zh-CN	en
+激化反应	Catalyze Reaction	zh-CN	en
+元素反应	Elemental Reaction	zh-CN	en
+超绽放	Hyperbloom	zh-CN	en
+月曜反应	Lunar Reaction	zh-CN	en
+月绽放	Lunar-Bloom	zh-CN	en
+月感电	Lunar-Charged	zh-CN	en
+月结晶	Lunar-Crystallize	zh-CN	en
+原激化	Quicken	zh-CN	en
+蔓激化	Spread	zh-CN	en
+星烁反应	Stellar Glimmer Reaction	zh-CN	en
+星扩散	Stellar Swirl	zh-CN	en
+星超导	Stellar-Conduct	zh-CN	en
+剧变反应	Transformative Reaction	zh-CN	en
+远古圣山	Ancient Sacred Mountain	zh-CN	en
+阿卡狄亚	Arcadia	zh-CN	en
+阿陀河谷	Ardravi Valley	zh-CN	en
+善见地	Ashavan Realm	zh-CN	en
+烟硌山峰	Ashveil Peak	zh-CN	en
+安饶之野	Atocpan	zh-CN	en
+道成林	Avidya Forest	zh-CN	en
+万火之瓯	Basin of Unnumbered Flames	zh-CN	en
+白露区	Belleau Region	zh-CN	en
+苍晶区	Beryl Region	zh-CN	en
+碧水原	Bishui Plain	zh-CN	en
+明冠山地	Brightcrown Mountains	zh-CN	en
+白夜国	Byakuyakoku	zh-CN	en
+沉玉谷·南陵	Chenyu Vale: Southern Mountain	zh-CN	en
+沉玉谷·上谷	Chenyu Vale: Upper Vale	zh-CN	en
+奇琴乌图	Chichen Uctokah	zh-CN	en
+踞石山	Coatepec Mountain	zh-CN	en
+枫丹廷区	Court of Fontaine Region	zh-CN	en
+月之暗面	Dark Side of the Moon	zh-CN	en
+德尔斐·皮托呢	Delphi Pytho	zh-CN	en
+千壑沙地	Desert of Hadramaveth	zh-CN	en
+龙脊雪山	Dragonspine	zh-CN	en
+杜南纳深坑	Dunanna Pit	zh-CN	en
+悠悠度假村	Easybreeze Holiday Resort	zh-CN	en
+渊下宫	Enkanomiya	zh-CN	en
+伊黎耶林区	Erinnyes Forest	zh-CN	en
+永凝冻土	Everfrozen Earth	zh-CN	en
+霜殛寒峰	Fellfrost Peak	zh-CN	en
+焰羽谷	Flamefeather Valley	zh-CN	en
+枫丹动能工程科学研究院区	Fontaine Research Institute of Kinetic Energy Engineering Region	zh-CN	en
+风啸山坡	Galesong Hill	zh-CN	en
+荒石苍漠	Gavireh Lajavard	zh-CN	en
+金苹果群岛	Golden Apple Archipelago	zh-CN	en
+雾海群岛	Haar Islands	zh-CN	en
+希汐岛	Hiisi Island	zh-CN	en
+亥珀波瑞亚	Hyperborea	zh-CN	en
+列柱沙原	Hypostyle Desert	zh-CN	en
+神无冢	Kannazuka	zh-CN	en
+坎瑞亚	Khaenri'ah	zh-CN	en
+下风蚀地	Land of Lower Setekh	zh-CN	en
+上风蚀地	Land of Upper Setekh	zh-CN	en
+伦波岛	Lempo Isle	zh-CN	en
+黎翡区	Liffey Region	zh-CN	en
+璃沙郊	Lisha	zh-CN	en
+护世森	Lokapala Jungle	zh-CN	en
+失落的苗圃	Lost Nursery	zh-CN	en
+月之高地	Lunar Highlands	zh-CN	en
+月荡海	Moontide Sea	zh-CN	en
+莫尔泰区	Morte Region	zh-CN	en
+来歆山	Mt. Laixin	zh-CN	en
+鸣神岛	Narukami Island	zh-CN	en
+纳塔兰提亚	Natlantea	zh-CN	en
+挪德卡莱	Nod-Krai	zh-CN	en
+诺思托伊区	Nostoi Region	zh-CN	en
+新基捷城	Novokitezhgrad	zh-CN	en
+奥奇卡纳塔	Ochkanatlan	zh-CN	en
+旧蒙德	Old Mondstadt	zh-CN	en
+帕哈岛	Paha Isle	zh-CN	en
+琼玑野	Qiongji Estuary	zh-CN	en
+翘枝崖	Quahuacan Cliff	zh-CN	en
+浮罗囿	Realm of Farakhkert	zh-CN	en
+雷穆利亚	Remuria	zh-CN	en
+芬德尼尔	Sal Vindagnyr	zh-CN	en
+沙尔·芬德尼尔	Sal Vindagnyr	zh-CN	en
+旧日之海	Sea of Bygone Eras	zh-CN	en
+云来海	Sea of Clouds	zh-CN	en
+切片辖域・陶	Segment-Domain Tau	zh-CN	en
+清籁岛	Seirai Island	zh-CN	en
+希穆兰卡	Simulanka	zh-CN	en
+坠星山谷	Starfell Valley	zh-CN	en
+空之神殿	Temple of Space	zh-CN	en
+特诺奇兹托克	Tenochtzitoc	zh-CN	en
+坚岩隘谷	Tequemecan Valley	zh-CN	en
+提瓦特	Teyvat	zh-CN	en
+镜璧山	Tezcatepetonco Range	zh-CN	en
+层岩巨渊	The Chasm	zh-CN	en
+涌流地	Toyac Springs	zh-CN	en
+地下矿区	Underground Mines	zh-CN	en
+琉形蜃境	Veluriyam Mirage	zh-CN	en
+二净甸	Vissudha Field	zh-CN	en
+虚海望	Voidsea Outlook	zh-CN	en
+古兽冰原	Volkodlak Tundra	zh-CN	en
+海祇岛	Watatsumi Island	zh-CN	en
+逐浪野	Wavechaser Plain	zh-CN	en
+白桦雪葬地	White Birch Snowgrave	zh-CN	en
+风息山	Windrest Peak	zh-CN	en
+苍风高地	Windwail Highland	zh-CN	en
+如翼之峰	Wingspan Peak	zh-CN	en
+八酝岛	Yashiori Island	zh-CN	en
+阿克西妮娅	Aksinya	zh-CN	en
+阿兰·吉约丹	Alain Guillotin	zh-CN	en
+爱丽丝	Alice	zh-CN	en
+阿那卡尔西	Anacharsis	zh-CN	en
+安德留斯	Andrius	zh-CN	en
+安弗塔斯	Anfortas	zh-CN	en
+阿佩普	Apep	zh-CN	en
+兰那罗	Aranara	zh-CN	en
+浅濑响	Asase Hibiki	zh-CN	en
+阿斯莫代	Asmoday	zh-CN	en
+阿扎尔	Azar	zh-CN	en
+若陀龙王	Azhdaha	zh-CN	en
+巴巴托斯	Barbatos	zh-CN	en
+芭比洛斯	Barbeloth	zh-CN	en
+巴尔泽布	Beelzebul	zh-CN	en
+白沙皇	Belyi Tsar	zh-CN	en
+布耶尔	Buer	zh-CN	en
+卡雷斯	Callas	zh-CN	en
+卡利贝尔	Caribert	zh-CN	en
+卡特·谢尔比乌斯	Carter Scherbius	zh-CN	en
+卡特皮拉	Caterpillar	zh-CN	en
+克洛达尔	Chlothar	zh-CN	en
+楚古诺夫	Chugunov	zh-CN	en
+克雷薇	Clervie	zh-CN	en
+克利普斯	Crepus	zh-CN	en
+库嘉维娜	Crucabena	zh-CN	en
+戴因斯雷布	Dainsleif	zh-CN	en
+迭卡拉庇安	Decarabian	zh-CN	en
+蒂莱尔	Direidyth	zh-CN	en
+迪娜泽黛	Dunyarzad	zh-CN	en
+特瓦林	Dvalin	zh-CN	en
+厄歌莉娅	Egeria	zh-CN	en
+雷电影	Ei	zh-CN	en
+厄里那斯	Elynas	zh-CN	en
+芙卡洛斯	Focalors	zh-CN	en
+大慈树王	Greater Lord Rukkhadevata	zh-CN	en
+赫布里穆	Haborym	zh-CN	en
+哈夫丹	Halfdan	zh-CN	en
+花散里	Hanachirusato	zh-CN	en
+赫乌莉亚	Havria	zh-CN	en
+卡皮塔诺	Il Capitano	zh-CN	en
+多托雷	Il Dottore	zh-CN	en
+伊斯塔露	Istaroth	zh-CN	en
+雅各布·英戈德	Jakob Ingold	zh-CN	en
+菅名卡帕奇莉	Kanna Kapatcir	zh-CN	en
+凯瑟琳	Katheryne	zh-CN	en
+狐斋宫	Kitsune Saiguu	zh-CN	en
+库库尔坎	Kukulkan	zh-CN	en
+罗莎琳	La Signora	zh-CN	en
+席诺拉	La Signora	zh-CN	en
+小吉祥草王	Lesser Lord Kusanali	zh-CN	en
+利露帕尔	Liloupar	zh-CN	en
+萍姥姥	Madame Ping	zh-CN	en
+雷电真	Makoto	zh-CN	en
+马科修斯	Marchosius	zh-CN	en
+玛丽安	Mary-Ann	zh-CN	en
+御舆千代	Mikoshi Chiyo	zh-CN	en
+理水叠山真君	Moon Carver	zh-CN	en
+摩拉克斯	Morax	zh-CN	en
+削月筑阳真君	Mountain Shaper	zh-CN	en
+纳贝里士	Naberius	zh-CN	en
+娜布·玛莉卡塔	Nabu Malikata	zh-CN	en
+尼伯龙根	Nibelung	zh-CN	en
+奥奇坎	Och-Kan	zh-CN	en
+奥罗巴斯	Orobashi	zh-CN	en
+奥赛尔	Osial	zh-CN	en
+潘塔罗涅	Pantalone	zh-CN	en
+法涅斯	Phanes	zh-CN	en
+皮耶罗	Pierro	zh-CN	en
+原初的那一位	Primordial One	zh-CN	en
+普契涅拉	Pulcinella	zh-CN	en
+雷穆斯	Remus	zh-CN	en
+岩王帝君	Rex Lapis	zh-CN	en
+莱茵多特	Rhinedottir	zh-CN	en
+若娜瓦	Ronova	zh-CN	en
+鲁斯坦	Rostam	zh-CN	en
+死之执政	Ruler of Death	zh-CN	en
+生之执政	Ruler of Life	zh-CN	en
+空之执政	Ruler of Space	zh-CN	en
+时间之执政	Ruler of Time	zh-CN	en
+桑哈杰	Sanhaj	zh-CN	en
+笹百合	Sasayuri	zh-CN	en
+西摩尔	Seymour	zh-CN	en
+移霄导天真君	Skybracer	zh-CN	en
+天理的维系者	Sustainer of Heavenly Principles	zh-CN	en
+蒂玛乌斯	Timaeus	zh-CN	en
+冰之女皇	Tsaritsa	zh-CN	en
+温妮莎	Vennessa	zh-CN	en
+维查玛	Vichama	zh-CN	en
+希巴拉克	Xbalanque	zh-CN	en
+修库特尔	Xiuhcoatl	zh-CN	en
+相遇之缘	Acquaint Fate	zh-CN	en
+冒险阅历	Adventure EXP	zh-CN	en
+冒险等阶	Adventure Rank	zh-CN	en
+好感经验	Companionship EXP	zh-CN	en
+浓缩树脂	Condensed Resin	zh-CN	en
+命之座	Constellation	zh-CN	en
+脆弱树脂	Fragile Resin	zh-CN	en
+创世结晶	Genesis Crystal	zh-CN	en
+原神	Genshin Impact	zh-CN	en
+纠缠之缘	Intertwined Fate	zh-CN	en
+无主的星尘	Masterless Stardust	zh-CN	en
+无主的星辉	Masterless Starglitter	zh-CN	en
+原粹树脂	Original Resin	zh-CN	en
+洞天宝钱	Realm Currency	zh-CN	en
+须臾树脂	Transient Resin	zh-CN	en
+神之眼	Vision	zh-CN	en
+世界等级	World Level	zh-CN	en

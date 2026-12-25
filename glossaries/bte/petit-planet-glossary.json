@@ -1,0 +1,243 @@
+{
+  "schema": "bte-glossary",
+  "schemaVersion": 1,
+  "id": "petit-planet-glossary",
+  "name": "Petit Planet",
+  "targetLanguage": "en",
+  "entries": [
+    {
+      "source": "多杰朗",
+      "target": "Dorjelang",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "哈佩诺",
+      "target": "Harpeno",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "鹤玉",
+      "target": "Heyu",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "伊佐奇",
+      "target": "Isaki",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "蛮蛮",
+      "target": "Manna",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "绵朵莉",
+      "target": "Medowlyn",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "萨飞里",
+      "target": "Msafiri",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "热贝尔",
+      "target": "Rebella",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "缇卡",
+      "target": "Tika",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "云果",
+      "target": "Yunguo",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "艾莎莎尼",
+      "target": "Elsasani",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "格连",
+      "target": "Glenn",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "莫白",
+      "target": "Mobai",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "墨尔斯",
+      "target": "Mors",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "娜洛",
+      "target": "Nalo",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "鹊可",
+      "target": "Trixie",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "街乐果冻",
+      "target": "Bazaar Jelly",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "小积木",
+      "target": "Block",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "奇物积木",
+      "target": "Curio Block",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "奇物星布",
+      "target": "Curio Cloth",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "奇物海哨",
+      "target": "Curio Sea Whistle",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "碎钱",
+      "target": "Dough",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "足迹",
+      "target": "Footprints",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "礼帽魔术券",
+      "target": "Hat-Trick Magic Ticket",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "赞赞果冻",
+      "target": "Kudos Jelly",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "露卡",
+      "target": "Luca",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "露卡树",
+      "target": "Luca Arbor",
+      "confidence": 0.92,
+      "group": "generic"
+    },
+    {
+      "source": "露芽",
+      "target": "Lucasprouts",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "奇迹星铃",
+      "target": "Mirabell",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "友邻服饰币",
+      "target": "Neighbor Outfit Token",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "万象礼券",
+      "target": "Omni-Voucher",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "星布谷地",
+      "target": "Petit Planet",
+      "confidence": 1,
+      "group": "generic"
+    },
+    {
+      "source": "小海哨",
+      "target": "Sea Whistle",
+      "confidence": 0.92,
+      "group": "generic"
+    },
+    {
+      "source": "雪泉阿奇宝",
+      "target": "Snowspring Archiboo",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "魔发泡泡",
+      "target": "Spellbubble",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "星果",
+      "target": "Starberry",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "星海唤舟",
+      "target": "Starsea Call",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "白色阿奇宝",
+      "target": "White Archiboo",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "小星线",
+      "target": "Yarn",
+      "confidence": 0.92,
+      "group": "generic"
+    }
+  ]
+}

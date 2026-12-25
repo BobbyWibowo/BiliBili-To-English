@@ -13,7 +13,7 @@ test("translates a probe on the live Bilibili homepage with the built extension"
         enabled: true,
         targetLanguage: "en",
         enabledServices: ["google"],
-        learn: { hoyoverseGlossary: false },
+        learn: { glossary: false },
         cache: { enabled: false },
       },
     });

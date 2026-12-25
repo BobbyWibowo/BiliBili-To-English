@@ -16,6 +16,8 @@ export default {
     "node_modules/**",
     "tests",
     "tests/**",
+    "glossaries",
+    "glossaries/**",
     "coverage",
     "coverage/**",
     "playwright-report",

@@ -27,6 +27,7 @@ Translate BiliBili into English (or another language) right on the page, in real
 - [Installation](#installation)
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [Optional glossaries](#optional-glossaries)
 - [Supported languages](#supported-languages)
 - [How it works](#how-it-works)
 - [FAQ](#faq)
@@ -81,6 +82,21 @@ This fork publishes unsigned Chrome and Firefox packages, plus a signed Firefox 
 - Alt+Shift+Y to turn translation on/off
 - Popup language picker with flag icons, accessible from the toolbar
 - Language preference remembered automatically
+
+---
+
+## Optional Glossaries
+
+The extension ships with **no built-in glossaries**; import only the JSON lists you want from the **Glossaries** panel in the popup main menu. They replace known Chinese names and terms before translation, and the list order is the priority when entries overlap.
+
+| Game | Extension glossary (JSON) | FluentRead export (TSV) |
+| --- | --- | --- |
+| Genshin Impact | [Download](./glossaries/bte/genshin-glossary.json) | [Download](./glossaries/fluentread/genshin-glossary.tsv) |
+| Honkai: Star Rail | [Download](./glossaries/bte/honkai-star-rail-glossary.json) | [Download](./glossaries/fluentread/honkai-star-rail-glossary.tsv) |
+| Zenless Zone Zero | [Download](./glossaries/bte/zenless-zone-zero-glossary.json) | [Download](./glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
+| Petit Planet | [Download](./glossaries/bte/petit-planet-glossary.json) | [Download](./glossaries/fluentread/petit-planet-glossary.tsv) |
+
+See [`glossaries/README.md`](./glossaries/README.md) for the JSON schema, confidence behavior, and FluentRead compatibility notes.
 
 ---
 

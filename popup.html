@@ -40,6 +40,7 @@
 
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 360px; }
+    html.standalone, body.standalone { width: 100%; height: 100%; }
     body {
       height: 540px;
       display: flex;
@@ -51,15 +52,19 @@
     }
     svg { display: block; }
 
-    .stage { position: relative; flex: 1; overflow: hidden; }
+    .stage { position: relative; flex: 1; overflow: hidden; overflow: clip; }
+    body.standalone { height: 100vh; background: var(--bg-2); }
+    body.standalone .stage { width: 100%; max-width: 720px; margin: 0 auto; background: var(--bg); box-shadow: var(--shadow); }
 
     .view-main { position: absolute; inset: 0; overflow-y: auto; padding: 12px; z-index: 0; }
     .view-panel {
       position: absolute; inset: 0; background: var(--bg);
-      transform: translateX(100%); transition: transform .22s ease;
+      transform: translateX(100%); visibility: hidden;
+      transition: transform .22s ease, visibility 0s linear .22s;
       display: flex; flex-direction: column; z-index: 4;
     }
-    .view-panel.open { transform: translateX(0); }
+    .view-panel.open { transform: translateX(0); visibility: visible; transition: transform .22s ease, visibility 0s; }
+    .view-panel.instant { transition: none; }
     .panel-head {
       display: flex; align-items: center; gap: 10px;
       padding: 12px; border-bottom: 1px solid var(--border);
@@ -201,12 +206,13 @@
     .service-item.enabled { border-color: var(--accent-strong); }
     .service-item:not(.enabled) .service-name,
     .service-item:not(.enabled) .engine-icon { opacity: .5; }
-    .service-handle {
+    .service-handle, .glossary-handle {
       flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
       width: 18px; height: 22px; padding: 0; border: none; background: transparent;
       color: var(--text-dim); cursor: grab; font-size: 14px; line-height: 1;
     }
-    .service-handle:hover, .service-handle:focus-visible { color: var(--accent); outline: none; }
+    .service-handle:hover, .service-handle:focus-visible,
+    .glossary-handle:hover, .glossary-handle:focus-visible { color: var(--accent); outline: none; }
     .service-checkbox { flex: 0 0 auto; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
     .service-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .service-item .needs-badge { display: inline-block; margin-left: 0; flex: 0 0 auto; }
@@ -303,7 +309,8 @@
     .info { position: relative; display: inline-flex; }
     .info .q { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--text-dim); color: var(--text-dim); font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: help; }
     .info .tip {
-      position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px);
+      --tip-shift: 0px;
+      position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(calc(-50% + var(--tip-shift, 0px)), 4px);
       width: 192px; padding: 8px 10px; border-radius: 9px; background: #0a0b0d; color: #fff;
       font-size: 11px; font-weight: 500; line-height: 1.45;
       opacity: 0; pointer-events: none; transition: opacity .15s ease, transform .15s ease;
@@ -311,18 +318,46 @@
     }
 
     .info .tip::after {
-      content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+      content: ""; position: absolute; top: 100%; left: calc(50% - var(--tip-shift, 0px)); transform: translateX(-50%);
       border: 5px solid transparent; border-top-color: #0a0b0d;
     }
     body.light .info .tip, body.light .info .tip::after { background: #1b2233; }
     body.light .info .tip::after { background: transparent; border-top-color: #1b2233; }
-    .info:hover .tip { opacity: 1; transform: translate(-50%, 0); }
+    .info:hover .tip { opacity: 1; transform: translate(calc(-50% + var(--tip-shift, 0px)), 0); }
+    .info .tip.below {
+      top: calc(100% + 8px); bottom: auto;
+      transform: translate(calc(-50% + var(--tip-shift, 0px)), -4px);
+    }
+    .info:hover .tip.below { transform: translate(calc(-50% + var(--tip-shift, 0px)), 0); }
+    .info .tip.below::after {
+      top: auto; bottom: 100%;
+      border-top-color: transparent; border-bottom-color: #0a0b0d;
+    }
+    body.light .info .tip.below::after {
+      border-top-color: transparent; border-bottom-color: #1b2233;
+    }
 
     .subpanel { padding: 0 13px 12px; display: grid; gap: 8px; }
     .subpanel .row { border: 1px solid var(--border); border-radius: 11px; min-height: 36px; }
     .subpanel .row + .row { border-top: 1px solid var(--border); }
     .subpanel input[type="password"] { max-width: 150px; }
 
+    .glossary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 13px 8px; }
+    .glossary-actions .text-btn { flex: 1 1 100%; width: auto; margin-top: 0; padding: 8px 10px; font-size: 12px; }
+    .glossary-browse { margin: 0 0 4px; }
+    .glossary-actions input[type="file"] { display: none; }
+    .glossary-limits { padding-top: 0; margin-top: -2px; }
+    .glossary-list { list-style: none; margin: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 4px; }
+    .glossary-item { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-2); cursor: grab; user-select: none; transition: border-color .12s, background .12s, opacity .12s; }
+    .glossary-item:hover { border-color: var(--border-strong); background: var(--card-hover); }
+    .glossary-item.dragging { opacity: .45; }
+    .glossary-item:not(.enabled) .glossary-info { opacity: .5; }
+    .glossary-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .glossary-name { min-width: 0; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .glossary-stats { min-width: 0; font-size: 10px; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .glossary-target { flex: 0 0 auto; font-size: 10px; color: var(--text-dim); text-transform: uppercase; }
+    .glossary-remove { flex: 0 0 auto; border: 1px solid var(--border); background: var(--card); color: #e0708f; border-radius: 7px; padding: 2px 6px; font-size: 11px; line-height: 1.4; cursor: pointer; }
+    .glossary-empty { padding: 8px 13px; }
     .iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; }
     .iconbtn:hover { background: var(--card-hover); }
 
@@ -333,6 +368,7 @@
     .text-btn.update { background: var(--accent); color: #fff; border-color: transparent; font-weight: 700; }
 
     .bottombar {
+      position: relative; z-index: 2;
       flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-start;
       gap: 6px; padding: 9px 12px; background: var(--bg-2);
       border-top: 1px solid var(--border); box-shadow: 0 -8px 24px rgba(0,0,0,0.28);
@@ -444,6 +480,13 @@
           </span>
           <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
+        <button class="menu-row" id="glossariesMenuRow" data-open="panelGlossaries">
+          <span class="menu-left">
+            <svg class="mi" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5ZM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5A2.5 2.5 0 0 1 20 22V5.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="glossary">Glossaries</span>
+          </span>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <button class="menu-row" data-open="panelExtras">
           <span class="menu-left">
             <svg class="mi" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/></svg>
@@ -492,6 +535,34 @@
       </div>
     </div>
 
+    <div class="view-panel" id="panelGlossaries">
+      <div class="panel-head">
+        <button class="iconbtn" data-close aria-label="Back" data-i18n-aria="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="panel-title" data-i18n="glossary">Glossaries</span>
+        <span class="save-hint" data-panel-hint></span>
+      </div>
+      <div class="panel-body">
+        <section class="card tip-host">
+          <div class="row">
+            <span class="row-label" data-i18n="glossary">Glossaries<span class="info"><span class="q">?</span><span class="tip" data-i18n="glossaryHint">Import glossary JSON files to replace known Chinese terms before sending text to translation services.</span></span></span>
+            <label class="switch" aria-label="Glossaries" data-i18n-aria="glossary"><input type="checkbox" id="glossaryToggle" /><span class="slider"></span></label>
+          </div>
+        </section>
+        <div class="card-title" data-i18n="glossaryListTitle">Imported glossaries</div>
+        <section class="card">
+          <div class="glossary-actions">
+            <button type="button" class="text-btn" id="glossaryImportBtn" data-i18n="glossaryImport">Import JSON</button>
+            <input type="file" id="glossaryFileInput" accept=".json,application/json" multiple />
+          </div>
+          <div class="hint glossary-limits" id="glossaryLimits" data-i18n="glossaryLimits">Limits: up to 50 glossaries, 10,000 entries each, 50,000 entries total, and 5 MB per JSON file.</div>
+          <ul class="glossary-list" id="glossaryList" role="list"></ul>
+          <div class="hint" data-i18n="glossaryPriorityHint">Higher entries have priority when terms overlap.</div>
+          <div class="hint glossary-message" id="glossaryMessage" role="status"></div>
+        </section>
+        <button type="button" class="text-btn glossary-browse" id="glossaryBrowseBtn" data-i18n="glossaryBrowse">Browse glossaries</button>
+      </div>
+    </div>
+
     <div class="view-panel" id="panelExtras">
       <div class="panel-head">
         <button class="iconbtn" data-close aria-label="Back" data-i18n-aria="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -515,10 +586,6 @@
           <div class="row">
             <span class="row-label" data-i18n="properNouns">Use official names<span class="info"><span class="q">?</span><span class="tip" data-i18n="properNounsHint">Looks up series, games and people on Wikidata so they show their real name instead of a literal translation. Only for names it is sure about.</span></span></span>
             <label class="switch" aria-label="Use official names" data-i18n-aria="properNouns"><input type="checkbox" id="properNounsToggle" /><span class="slider"></span></label>
-          </div>
-          <div class="row">
-            <span class="row-label" data-i18n="hoyoverseGlossary">HoYoverse glossary<span class="info"><span class="q">?</span><span class="tip" data-i18n="hoyoverseGlossaryHint">Replaces HoYoverse game titles, names, and terms with their official English terms. Only when translating to English.</span></span></span>
-            <label class="switch" aria-label="HoYoverse glossary" data-i18n-aria="hoyoverseGlossary"><input type="checkbox" id="hoyoverseGlossaryToggle" /><span class="slider"></span></label>
           </div>
         </section>
         <div class="card-title" data-i18n="excludeElementsTitle">Excluded elements</div>
@@ -653,6 +720,7 @@
   <script src="languages/es.js"></script>
   <script src="languages/languageManager.js"></script>
   <script src="settings/Settings.js"></script>
+  <script src="translation/glossary.js"></script>
   <script src="translation/cacheStore.js"></script>
   <script src="languages/popupI18n.js"></script>
   <script src="popup.js"></script>

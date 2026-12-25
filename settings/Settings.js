@@ -15,6 +15,7 @@
   const LOCAL_PAPAGO_CLIENTID = "btePapagoClientId";
   const LOCAL_PAPAGO_CLIENTSECRET = "btePapagoClientSecret";
   const LOCAL_EXCLUDE_SELECTORS_KEY = "bteExcludeSelectors";
+  const LOCAL_GLOSSARIES_KEY = "bteGlossariesV1";
   const PERSISTENT_CACHE_KEY = "btePersistentCacheV2";
   const LOCAL_CREDENTIAL_KEYS = [
     LOCAL_DEEPL_KEY,
@@ -102,8 +103,9 @@
       hoverTranslate: false,
       fitText: false,
       properNouns: false,
-      hoyoverseGlossary: false,
+      glossary: false,
     },
+    glossaries: [],
     strictCreatorMode: false,
     darkMode: true,
   };
@@ -178,6 +180,39 @@
 
   function normalizeLanguage(value) {
     return typeof value === "string" && value.trim() ? value.trim() : "en";
+  }
+
+  const GLOSSARY_TARGET_LANGUAGES = ["en", "es", "fr", "id", "ja", "ko", "pt", "ru", "th", "vi"];
+  const MAX_GLOSSARIES = 50;
+  const MAX_GLOSSARY_ID_LENGTH = 80;
+  const MAX_GLOSSARY_NAME_LENGTH = 120;
+
+  function normalizeGlossaries(value) {
+    if (!Array.isArray(value)) return [];
+    const list = [];
+    const seen = new Set();
+    for (const item of value) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const id = typeof item.id === "string" ? item.id.trim().toLowerCase() : "";
+      if (!id || id.length > MAX_GLOSSARY_ID_LENGTH || !/^[a-z0-9][a-z0-9._-]*$/.test(id) || seen.has(id)) continue;
+      const name =
+        typeof item.name === "string" && item.name.trim()
+          ? item.name.trim().slice(0, MAX_GLOSSARY_NAME_LENGTH)
+          : id;
+      const targetLanguage = String(item.targetLanguage || "en")
+        .trim()
+        .toLowerCase()
+        .split(/[-_]/)[0];
+      seen.add(id);
+      list.push({
+        id,
+        name,
+        targetLanguage: GLOSSARY_TARGET_LANGUAGES.includes(targetLanguage) ? targetLanguage : "en",
+        enabled: item.enabled !== false,
+      });
+      if (list.length >= MAX_GLOSSARIES) break;
+    }
+    return list;
   }
 
   function normalizeExcludeSelectors(value) {
@@ -262,8 +297,10 @@
     merged.learn.hoverTranslate = merged.learn.hoverTranslate === true;
     merged.learn.fitText = merged.learn.fitText === true;
     merged.learn.properNouns = merged.learn.properNouns === true;
-    merged.learn.hoyoverseGlossary = merged.learn.hoyoverseGlossary === true;
+    merged.learn.glossary = merged.learn.glossary === true;
+    delete merged.learn.hoyoverseGlossary;
     delete merged.learn.genshinGlossary;
+    merged.glossaries = normalizeGlossaries(merged.glossaries);
     merged.darkMode = merged.darkMode !== false;
     return merged;
   }
@@ -586,16 +623,8 @@
       merged.papago.clientSecret =
         (localData && localData[LOCAL_PAPAGO_CLIENTSECRET]) || merged.papago.clientSecret || "";
       merged.learn = merged.learn || {};
-      const storedLearn = storedV2 && storedV2.learn;
-      if (storedLearn && typeof storedLearn === "object") {
-        if (
-          !Object.prototype.hasOwnProperty.call(storedLearn, "hoyoverseGlossary") &&
-          Object.prototype.hasOwnProperty.call(storedLearn, "genshinGlossary")
-        ) {
-          merged.learn.hoyoverseGlossary = storedLearn.genshinGlossary === true;
-        }
-        delete merged.learn.genshinGlossary;
-      }
+      delete merged.learn.genshinGlossary;
+      delete merged.learn.hoyoverseGlossary;
       if (
         localData &&
         Object.prototype.hasOwnProperty.call(localData, LOCAL_EXCLUDE_SELECTORS_KEY)
@@ -739,7 +768,8 @@
           Object.prototype.hasOwnProperty.call(changes, "language"));
       const localChanged =
         areaName === "local" &&
-        LOCAL_STORAGE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(changes, key));
+        (LOCAL_STORAGE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(changes, key)) ||
+          Object.prototype.hasOwnProperty.call(changes, LOCAL_GLOSSARIES_KEY));
       if (!syncChanged && !localChanged) return;
       const stored = areaName === "sync" ? this.storedSync : this.storedLocal;
       const ownWrite =
@@ -777,6 +807,7 @@
     LOCAL_PAPAGO_CLIENTID,
     LOCAL_PAPAGO_CLIENTSECRET,
     LOCAL_EXCLUDE_SELECTORS_KEY,
+    LOCAL_GLOSSARIES_KEY,
     PERSISTENT_CACHE_KEY,
   };
   ROOT.SettingsManager = SettingsManager;

@@ -26,6 +26,7 @@
 - [Установка](#установка)
 - [Скриншоты](#скриншоты)
 - [Возможности](#возможности)
+- [Дополнительные глоссарии](#дополнительные-глоссарии)
 - [Поддерживаемые языки](#поддерживаемые-языки)
 - [Как это работает](#как-это-работает)
 - [Часто задаваемые вопросы](#часто-задаваемые-вопросы)
@@ -80,6 +81,21 @@
 - Alt+Shift+Y включает и выключает перевод
 - Всплывающее окно выбора языка с флагами, доступное из панели инструментов
 - Выбранный язык запоминается автоматически
+
+---
+
+## Дополнительные глоссарии
+
+Расширение поставляется **без встроенных глоссариев**; импортируйте только нужные JSON-списки в панели **Глоссарии** главного меню расширения. Они заменяют известные китайские имена и термины до перевода, а порядок списка определяет приоритет при совпадениях.
+
+| Игра | Глоссарий расширения (JSON) | Экспорт для FluentRead (TSV) |
+| --- | --- | --- |
+| Genshin Impact | [Скачать](./glossaries/bte/genshin-glossary.json) | [Скачать](./glossaries/fluentread/genshin-glossary.tsv) |
+| Honkai: Star Rail | [Скачать](./glossaries/bte/honkai-star-rail-glossary.json) | [Скачать](./glossaries/fluentread/honkai-star-rail-glossary.tsv) |
+| Zenless Zone Zero | [Скачать](./glossaries/bte/zenless-zone-zero-glossary.json) | [Скачать](./glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
+| Petit Planet | [Скачать](./glossaries/bte/petit-planet-glossary.json) | [Скачать](./glossaries/fluentread/petit-planet-glossary.tsv) |
+
+Схема JSON, правила уверенности и примечания по совместимости с FluentRead описаны в [`glossaries/README.md`](./glossaries/README.md).
 
 ---
 

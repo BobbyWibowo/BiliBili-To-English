@@ -12,7 +12,7 @@ function createDanmakuDom(translateMany) {
     targetLanguage: "en",
     areas: { page: true, comments: true, dynamic: true, danmaku: true, captions: true, creatorPages: true },
     bilingual: { page: "off", comments: "off", dynamic: "off", danmaku: "off", captions: "off" },
-    learn: { hoyoverseGlossary: false, fitText: false, hoverTranslate: false },
+    learn: { glossary: false, fitText: false, hoverTranslate: false },
     cache: { enabled: true },
   };
   const translationManager = {

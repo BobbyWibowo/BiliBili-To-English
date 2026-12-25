@@ -1,0 +1,1833 @@
+{
+  "schema": "bte-glossary",
+  "schemaVersion": 1,
+  "id": "honkai-star-rail-glossary",
+  "name": "Honkai: Star Rail",
+  "targetLanguage": "en",
+  "entries": [
+    {
+      "source": "黄泉",
+      "target": "Acheron",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "星神★阿哈",
+      "target": "Aeon ★ Aha",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "阿格莱雅",
+      "target": "Aglaea",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "那刻夏",
+      "target": "Anaxa",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "银枝",
+      "target": "Argenti",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "阿兰",
+      "target": "Arlan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "不死途",
+      "target": "Ashveil",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "艾丝妲",
+      "target": "Asta",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "耀嘉音",
+      "target": "Astra Yao",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "砂金",
+      "target": "Aventurine",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "砂金•戏浪",
+      "target": "Aventurine • Waveflair",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "白露",
+      "target": "Bailu",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "黑天鹅",
+      "target": "Black Swan",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "刃",
+      "target": "Blade",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "波提欧",
+      "target": "Boothill",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "布洛妮娅",
+      "target": "Bronya",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "遐蝶",
+      "target": "Castorice",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "刻律德菈",
+      "target": "Cerydra",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "赛飞儿",
+      "target": "Cipher",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "克拉拉",
+      "target": "Clara",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "昔涟",
+      "target": "Cyrene",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "丹恒",
+      "target": "Dan Heng",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "丹恒•饮月",
+      "target": "Dan Heng • Imbibitor Lunae",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "丹恒•腾荒",
+      "target": "Dan Heng • Permansor Terrae",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "真理医生",
+      "target": "Dr. Ratio",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "艾莲",
+      "target": "Ellen",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "绯英",
+      "target": "Evanescia",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "长夜月",
+      "target": "Evernight",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "飞霄",
+      "target": "Feixiao",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "流萤",
+      "target": "Firefly",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "符玄",
+      "target": "Fu Xuan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "忘归人",
+      "target": "Fugue",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "加拉赫",
+      "target": "Gallagher",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "杰帕德",
+      "target": "Gepard",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "吉尔伽美什",
+      "target": "Gilgamesh",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "桂乃芬",
+      "target": "Guinaifen",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "寒鸦",
+      "target": "Hanya",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "黑塔",
+      "target": "Herta",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "姬子",
+      "target": "Himeko",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "姬子•启行",
+      "target": "Himeko • Nova",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "虎克",
+      "target": "Hook",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "藿藿",
+      "target": "Huohuo",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "风堇",
+      "target": "Hyacine",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "海瑟音",
+      "target": "Hysilens",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "翡翠",
+      "target": "Jade",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "椒丘",
+      "target": "Jiaoqiu",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "景元",
+      "target": "Jing Yuan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "镜流",
+      "target": "Jingliu",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "卡芙卡",
+      "target": "Kafka",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "灵砂",
+      "target": "Lingsha",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "卢卡",
+      "target": "Luka",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "罗刹",
+      "target": "Luocha",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "玲可",
+      "target": "Lynx",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "三月七",
+      "target": "March 7th",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "米沙",
+      "target": "Misha",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "千冶•刃",
+      "target": "Mortenax Blade",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "貊泽",
+      "target": "Moze",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "万敌",
+      "target": "Mydei",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "娜塔莎",
+      "target": "Natasha",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "真珠",
+      "target": "Pearl",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "佩拉",
+      "target": "Pela",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "白厄",
+      "target": "Phainon",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "青雀",
+      "target": "Qingque",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "乱破",
+      "target": "Rappa",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "远坂凛",
+      "target": "Rin Tohsaka",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "知更鸟",
+      "target": "Robin",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "知更鸟•晴歌",
+      "target": "Robin • Summeretto",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "阮•梅",
+      "target": "Ruan Mei",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "桑博",
+      "target": "Sampo",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "希儿",
+      "target": "Seele",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "希露瓦",
+      "target": "Serval",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "银狼",
+      "target": "Silver Wolf",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "银狼LV.999",
+      "target": "Silver Wolf LV.999",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "花火",
+      "target": "Sparkle",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "火花",
+      "target": "Sparxie",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "星期日",
+      "target": "Sunday",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "素裳",
+      "target": "Sushang",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "大丽花",
+      "target": "The Dahlia",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "大黑塔",
+      "target": "The Herta",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "停云",
+      "target": "Tingyun",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "托帕&账账",
+      "target": "Topaz & Numby",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "缇宝",
+      "target": "Tribbie",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "瓦尔特",
+      "target": "Welt",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "雪衣",
+      "target": "Xueyi",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "彦卿",
+      "target": "Yanqing",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "爻光",
+      "target": "Yao Guang",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "驭空",
+      "target": "Yukong",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "云璃",
+      "target": "Yunli",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "账账",
+      "target": "Numby",
+      "confidence": 0.55,
+      "group": "nameParts"
+    },
+    {
+      "source": "托帕",
+      "target": "Topaz",
+      "confidence": 0.55,
+      "group": "nameParts"
+    },
+    {
+      "source": "「命运重渊」雅努萨波利斯",
+      "target": "\"Abyss of Fate\" Janusopolis",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「浴血战端」悬锋城",
+      "target": "\"Bloodbathed Battlefront\" Castrum Kremnos",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「云端遗堡」晨昏之眼",
+      "target": "\"Cloudedge Bastion Ruins\" Eye of Twilight",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「半神议院」黎明云崖",
+      "target": "\"Demigod Council\" Dawncloud",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「龙骸古城」斯缇科西亚",
+      "target": "\"Dragonbone City\" Styxia",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「永恒圣城」奥赫玛",
+      "target": "\"Eternal Holy City\" Okhema",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「沉沦暮城」奥赫玛",
+      "target": "\"Fallen Twilight City\" Okhema",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「穹顶关塞」晨昏之眼",
+      "target": "\"Fortress of Dome\" Eye of Twilight",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「无晖祈堂」黎明云崖",
+      "target": "\"Lightless Chapel\" Dawncloud",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「葬忆彼岸」时光归墟",
+      "target": "\"Memortis Shore\" Ruins of Time",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「呓语密林」神悟树庭",
+      "target": "\"Murmuring Woods\" Grove of Epiphany",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「灾梦余温」无名泰坦大墓",
+      "target": "\"Nightmare's Echo\" Great Tomb of the Nameless Titan",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「辉痕圣林」神悟树庭",
+      "target": "\"Radiant Scarwood\" Grove of Epiphany",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「神谕圣地」雅努萨波利斯",
+      "target": "\"Sanctum of Prophecy\" Janusopolis",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「纷争荒墟」悬锋城",
+      "target": "\"Strife Ruins\" Castrum Kremnos",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「全世矩阵」无名泰坦大墓",
+      "target": "\"Universal Matrix\" Great Tomb of the Nameless Titan",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「酣歌海垠」斯缇科西亚",
+      "target": "\"Warbling Shores\" Styxia",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「世界尽头」酒馆",
+      "target": "\"World's End\" Tavern",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "稚子的梦",
+      "target": "A Child's Dream",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "行政区",
+      "target": "Administrative District",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "哀丽秘榭",
+      "target": "Aedes Elysiae",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "哈托彼亚",
+      "target": "Ahatopia",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "丹鼎司",
+      "target": "Alchemy Commission",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "翁法罗斯",
+      "target": "Amphoreus",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "工造司",
+      "target": "Artisanship Commission",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "异容所",
+      "target": "ASC Center",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "星穹列车",
+      "target": "Astral Express",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "千星城",
+      "target": "Astropolis",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "千星城中心城区",
+      "target": "Astropolis Central District",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "金人巷",
+      "target": "Aurum Alley",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "边缘通路",
+      "target": "Backwater Pass",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "基座舱段",
+      "target": "Base Zone",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "弁才天国",
+      "target": "Benzaitengoku",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「岁月彼岸」一页永恒",
+      "target": "Beyond Time: An Eternal Page",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "蓝调的时刻",
+      "target": "Blue Hour",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "磐岩镇",
+      "target": "Boulder Town",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "星槎海中枢",
+      "target": "Central Starskiff Haven",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "克劳克影视乐园",
+      "target": "Clock Studios Theme Park",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "流云渡",
+      "target": "Cloudford",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "残响回廊",
+      "target": "Corridor of Fading Echoes",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "寂灭空飨妖都",
+      "target": "Desolate Maw's Demonhold",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "朝露公馆",
+      "target": "Dewlight Pavilion",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "太卜司",
+      "target": "Divination Commission",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "鸽川区",
+      "target": "Dovebrook District",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "橡木鸣蛀之梦",
+      "target": "Dream of Gnawing Oak",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "筑梦边境",
+      "target": "Dream's Edge",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "流梦礁",
+      "target": "Dreamflux Reef",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "二维市",
+      "target": "Duomension City",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "永冬岭",
+      "target": "Everwinter Hill",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "长乐天",
+      "target": "Exalting Sanctum",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "坠星的摇篮",
+      "target": "Fallen Star's Cradle",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "绥园",
+      "target": "Fyxestroll Garden",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "黄金的时刻",
+      "target": "Golden Hour",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "绘世学院",
+      "target": "Graphia Academy",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "大矿区",
+      "target": "Great Mine",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "空间站「黑塔」",
+      "target": "Herta Space Station",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "渡画泉隐",
+      "target": "Inkford Hermitage",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "雅利洛-Ⅵ",
+      "target": "Jarilo-VI",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "生研院",
+      "target": "Life Sciences Institute",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "指针塔",
+      "target": "Lodestar Tower",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "观览云岛站",
+      "target": "Lookout Cloud Station",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "主控舱段",
+      "target": "Master Control Zone",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "黎明的时刻",
+      "target": "Moment of Daybreak",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "薄暮的时刻",
+      "target": "Moment of Dusk",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "瞬息欢愉",
+      "target": "Moment of Joy",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "子夜的时刻",
+      "target": "Moment of Midnight",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "绿洲的时刻",
+      "target": "Moment of Oasis",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "安谧的时刻",
+      "target": "Moment of Serenity",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "星辰的时刻",
+      "target": "Moment of Stars",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "旧武器试验场",
+      "target": "Old Weapon Testing Ground",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "城郊雪原",
+      "target": "Outlying Snow Plains",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "珠星大厦",
+      "target": "Pearluxe Tower",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "匹诺康尼",
+      "target": "Penacony",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "匹诺康尼大剧院",
+      "target": "Penacony Grand Theater",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "匹诺康尼折纸大学学院",
+      "target": "Penacony Paperfold University College",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "幻月秘庭",
+      "target": "Phantasmoon Courtyard",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "造物之柱",
+      "target": "Pillars of Creation",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "二相乐园",
+      "target": "Planarcadia",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "铆钉镇",
+      "target": "Rivet Town",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "机械聚落",
+      "target": "Robot Settlement",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "鳞渊境",
+      "target": "Scalegorge Waterscape",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "海原市",
+      "target": "Seafeld City",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "海原电视塔",
+      "target": "Seafeld TV Tower",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "禁闭舱段",
+      "target": "Seclusion Zone",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "铁卫禁区",
+      "target": "Silvermane Guard Restricted Zone",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "空声院",
+      "target": "Skycall Aery",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "竞锋舰",
+      "target": "Skysplitter",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "苏乐达™热砂海选会场",
+      "target": "SoulGlad™ Scorchsand Audition Venue",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "点星船",
+      "target": "Starfroster",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "迴星港",
+      "target": "Stargazer Navalia",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "收容舱段",
+      "target": "Storage Zone",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "支援舱段",
+      "target": "Supply Zone",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "永恒之地",
+      "target": "The Eternal Land",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "晖长石号",
+      "target": "The Radiant Feldspar",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「白日梦」酒店-梦境",
+      "target": "The Reverie (Dreamscape)",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "「白日梦」酒店-现实",
+      "target": "The Reverie (Reality)",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "幽囚狱",
+      "target": "The Shackling Prison",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "飞翔时针号",
+      "target": "The Soaring Clock Hand",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "塔塔洛夫号",
+      "target": "The Tatalov",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "开拓之尾号",
+      "target": "The Trailblaze's Stern",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "仙舟「罗浮」",
+      "target": "The Xianzhou Luofu",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "创世涡心",
+      "target": "Vortex of Genesis",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "丰饶玄鹿",
+      "target": "Abundant Ebon Deer",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "玛瑙",
+      "target": "Agate",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "阿哈",
+      "target": "Aha",
+      "confidence": 0.45,
+      "group": "npcs"
+    },
+    {
+      "source": "阿卡什",
+      "target": "Akash",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "阿基维利",
+      "target": "Akivili",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "琥珀",
+      "target": "Amber",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "铸王",
+      "target": "Archforger",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "归寂",
+      "target": "Asat Pramad",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "阿斯娜",
+      "target": "Asna",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "白珩",
+      "target": "Baiheng",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "凯妮斯",
+      "target": "Caenis",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "卡吕普索",
+      "target": "Calypso",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "卡翠娜",
+      "target": "Caterina",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "星啸",
+      "target": "Celenova",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "哈托努斯",
+      "target": "Chartonus",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "浮烟",
+      "target": "Cirrus",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "钟表小子",
+      "target": "Clockie",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "可可利亚",
+      "target": "Cocolia",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "丹枢",
+      "target": "Dan Shu",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "钻石",
+      "target": "Diamond",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "多米尼克斯",
+      "target": "Dominicus",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "末日兽",
+      "target": "Doomsday Beast",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "原始博士",
+      "target": "Dr. Primitive",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "杜布拉",
+      "target": "Dubra",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "冥火大公",
+      "target": "Duke Inferno",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "艾利欧",
+      "target": "Elio",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "太一",
+      "target": "Ena",
+      "confidence": 0.5,
+      "group": "npcs"
+    },
+    {
+      "source": "盗火行者",
+      "target": "Flame Reaver",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "浮黎",
+      "target": "Fuli",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "满愿",
+      "target": "Fulwish",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "乔瓦尼",
+      "target": "Giovanni",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "格奈乌斯",
+      "target": "Gnaeus",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "歌斐木",
+      "target": "Gopher Wood",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "呼雷",
+      "target": "Hoolay",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "怀炎",
+      "target": "Huaiyan",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "伊德莉拉",
+      "target": "Idrila",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "铁墓",
+      "target": "Irontomb",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "克拉特鲁斯",
+      "target": "Krateros",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "朽叶",
+      "target": "Kuchiba",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "光逝",
+      "target": "Luxbane",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "来古士",
+      "target": "Lygus",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "公输师傅",
+      "target": "Master Gongshu",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "迷迷",
+      "target": "Mem",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "米凯",
+      "target": "Micah",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "末度",
+      "target": "Mok Tok",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "芮克先生",
+      "target": "Mr. Reca",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "迷思",
+      "target": "Mythus",
+      "confidence": 0.45,
+      "group": "npcs"
+    },
+    {
+      "source": "纳努克",
+      "target": "Nanook",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "尼卡多利",
+      "target": "Nikador",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "博识尊",
+      "target": "Nous",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "龙晶",
+      "target": "Obsidian",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "奥列格",
+      "target": "Oleg",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "欧泊",
+      "target": "Opal",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "奥博洛斯",
+      "target": "Oroboros",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "欧洛尼斯",
+      "target": "Oronyx",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "奥帝•艾弗法",
+      "target": "Oti Alfalfa",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "幻胧",
+      "target": "Phantylia",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "波尔卡·卡卡目",
+      "target": "Polka Kakamond",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "玻吕刻斯",
+      "target": "Pollux",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "玻吕茜亚",
+      "target": "Polyxia",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "帕姆",
+      "target": "Pom-Pom",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "普利蒙教授",
+      "target": "Professor Primon",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "克里珀",
+      "target": "Qlipoth",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "鲁珀特一世",
+      "target": "Rubert I",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "鲁珀特二世",
+      "target": "Rubert II",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "隆介",
+      "target": "Ryusuke",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "苍刚",
+      "target": "Sapphire",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "螺丝咕姆",
+      "target": "Screwllum",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "塞涅俄丝",
+      "target": "Seliose",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "「闭嘴」",
+      "target": "Shush",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "舒翁",
+      "target": "Siobhan",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "斯喀拉卡巴兹",
+      "target": "Skaracabaz",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "斯科特",
+      "target": "Skott",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "何物朝向死亡",
+      "target": "Something Unto Death",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "斯蒂芬•劳艾德",
+      "target": "Stephen Lloyd",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "舒俱",
+      "target": "Sugilite",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "史瓦罗",
+      "target": "Svarog",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "尾巴",
+      "target": "Tail",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "涛然",
+      "target": "Taoran",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "塔伊兹育罗斯",
+      "target": "Tayzzyronth",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "末王",
+      "target": "Terminus",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "荒笛",
+      "target": "Terravox",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "钟表匠",
+      "target": "The Watchmaker",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "铁尔南",
+      "target": "Tiernan",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "维利特",
+      "target": "Velite",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "万维克",
+      "target": "Wonweek",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "希佩",
+      "target": "Xipe",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "药师",
+      "target": "Yaoshi",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "扎格列斯",
+      "target": "Zagreus",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "赞达尔•壹•桑原",
+      "target": "Zandar One Kuwabara",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "焚风",
+      "target": "Zephyro",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "信用点",
+      "target": "Credit",
+      "confidence": 0.92,
+      "group": "generic"
+    },
+    {
+      "source": "星魂",
+      "target": "Eidolon",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "均衡等级",
+      "target": "Equilibrium Level",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "崩坏:星穹铁道",
+      "target": "Honkai: Star Rail",
+      "confidence": 1,
+      "group": "generic"
+    },
+    {
+      "source": "崩坏：星穹铁道",
+      "target": "Honkai: Star Rail",
+      "confidence": 1,
+      "group": "generic"
+    },
+    {
+      "source": "崩坏星穹铁道",
+      "target": "Honkai: Star Rail",
+      "confidence": 1,
+      "group": "generic"
+    },
+    {
+      "source": "光锥",
+      "target": "Light Cone",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "无名勋礼",
+      "target": "Nameless Honor",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "古老梦华",
+      "target": "Oneiric Shard",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "命途",
+      "target": "Path",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "遗器",
+      "target": "Relic",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "后备开拓力",
+      "target": "Reserve Trailblaze Power",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "星轨通票",
+      "target": "Star Rail Pass",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "星轨专票",
+      "target": "Star Rail Special Pass",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "星琼",
+      "target": "Stellar Jade",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "行迹",
+      "target": "Trace",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "开拓等级",
+      "target": "Trailblaze Level",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "开拓力",
+      "target": "Trailblaze Power",
+      "confidence": 0.92,
+      "group": "generic"
+    },
+    {
+      "source": "未熄的余烬",
+      "target": "Undying Embers",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "未熄的星芒",
+      "target": "Undying Starlight",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "跃迁",
+      "target": "Warp",
+      "confidence": 0.55,
+      "group": "generic"
+    }
+  ]
+}

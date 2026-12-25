@@ -1,6 +1,11 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const SettingsManager = window.BTE?.SettingsManager;
   if (!SettingsManager) return;
+  const standalone = await detectStandalonePage();
+  if (standalone) {
+    document.documentElement.classList.add("standalone");
+    document.body.classList.add("standalone");
+  }
 
   const settingsManager = new SettingsManager();
   await languageManager.initialize();
@@ -12,10 +17,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   let lastReleaseTag = null;
   let updateStatusKey = "";
 
-  const UPDATE_INFO_KEY = "bteUpdateInfoV1";
-  const GITHUB_RELEASE_API = "https://api.github.com/repos/LazyScar/BiliBili-To-English/releases/latest";
-  const GITHUB_RELEASE_PAGE = "https://github.com/LazyScar/BiliBili-To-English/releases/latest";
-  const FIREFOX_ADDON_PAGE = "https://addons.mozilla.org/en-US/firefox/addon/bilibili-to-english/";
+  const UPDATE_INFO_KEY = "bteUpdateInfoV2";
+  const REPO_URL = "https://github.com/BobbyWibowo/BiliBili-To-English";
+  const GITHUB_RELEASE_API = "https://api.github.com/repos/BobbyWibowo/BiliBili-To-English/releases/tags/firefox-build";
+  const GITHUB_RELEASE_PAGE = `${REPO_URL}/releases/tag/firefox-build`;
 
   const els = {
     appVersion: document.getElementById("appVersion"),
@@ -72,9 +77,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     verNew: document.getElementById("verNew"),
     fitTextToggle: document.getElementById("fitTextToggle"),
     properNounsToggle: document.getElementById("properNounsToggle"),
-    hoyoverseGlossaryToggle: document.getElementById("hoyoverseGlossaryToggle"),
+    glossaryToggle: document.getElementById("glossaryToggle"),
+    glossaryImportBtn: document.getElementById("glossaryImportBtn"),
+    glossaryBrowseBtn: document.getElementById("glossaryBrowseBtn"),
+    glossaryFileInput: document.getElementById("glossaryFileInput"),
+    glossaryList: document.getElementById("glossaryList"),
+    glossaryMessage: document.getElementById("glossaryMessage"),
     excludeSelectorsInput: document.getElementById("excludeSelectorsInput"),
   };
+  if (!standalone && els.glossaryImportBtn) {
+    els.glossaryImportBtn.dataset.i18n = "glossaryImportTab";
+  }
 
   const localVersion = chrome?.runtime?.getManifest?.().version || "0.0.0";
   let latestVersionTag = "";
@@ -147,7 +160,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const panel = document.querySelector(".view-panel.open");
     if (panel) {
-      panel.classList.remove("open");
+      dismissPanels();
       event.preventDefault();
     }
   });
@@ -444,10 +457,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     return /Firefox/i.test(navigator.userAgent) ? "firefox" : "chrome";
   }
 
-  function isFirefox() {
-    return browserFamily() === "firefox";
-  }
-
   function compareVersions(a, b) {
     const parse = (v) =>
       String(v || "")
@@ -465,6 +474,47 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     return 0;
   }
+
+  function positionTooltip(info) {
+    if (!info) return;
+    const tip = info.querySelector(".tip");
+    const stage = document.querySelector(".stage");
+    if (!tip || !stage) return;
+    const stageRect = stage.getBoundingClientRect();
+    const panel = info.closest(".view-panel");
+    const header = panel ? panel.querySelector(".panel-head") : null;
+    const headerBottom = header ? header.getBoundingClientRect().bottom : stageRect.top;
+    const topBoundary = Math.max(stageRect.top, headerBottom);
+    const rect = info.getBoundingClientRect();
+    const tipWidth = tip.offsetWidth;
+    const tipHeight = tip.offsetHeight;
+    if (!tipWidth || !tipHeight) return;
+    const margin = 8;
+    const aboveTop = rect.top - margin - tipHeight;
+    tip.classList.toggle("below", aboveTop < topBoundary + 4);
+    const centeredLeft = rect.left + rect.width / 2 - tipWidth / 2;
+    const minLeft = stageRect.left + margin;
+    const maxLeft = Math.max(minLeft, stageRect.right - margin - tipWidth);
+    const clampedLeft = Math.min(Math.max(centeredLeft, minLeft), maxLeft);
+    tip.style.setProperty("--tip-shift", `${clampedLeft - centeredLeft}px`);
+  }
+
+  document.addEventListener("mouseover", (event) => {
+    const info = event.target && event.target.closest ? event.target.closest(".info") : null;
+    if (info) positionTooltip(info);
+  });
+  document.addEventListener("focusin", (event) => {
+    const info = event.target && event.target.closest ? event.target.closest(".info") : null;
+    if (info) positionTooltip(info);
+  });
+  document.addEventListener(
+    "scroll",
+    () => {
+      const info = document.querySelector(".info:hover");
+      if (info) positionTooltip(info);
+    },
+    true
+  );
 
   function showHint(text, timeoutMs = 1500) {
     els.saveHint.textContent = text;
@@ -693,8 +743,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (bilingualDropdowns[id]) bilingualDropdowns[id].setValue(value || "off");
   }
 
-  const isEnglishTarget = (code) => String(code || "").toLowerCase().split(/[-_]/)[0] === "en";
-
   function render(nextSettings) {
     applying = true;
     try {
@@ -883,10 +931,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (els.hoverTranslateToggle) els.hoverTranslateToggle.checked = settings.learn?.hoverTranslate === true;
     if (els.fitTextToggle) els.fitTextToggle.checked = settings.learn?.fitText === true;
     if (els.properNounsToggle) els.properNounsToggle.checked = settings.learn?.properNouns === true;
-    if (els.hoyoverseGlossaryToggle) {
-      els.hoyoverseGlossaryToggle.checked = settings.learn?.hoyoverseGlossary === true;
-      els.hoyoverseGlossaryToggle.disabled = !isEnglishTarget(settings.targetLanguage || "en");
-    }
+    renderGlossaryList();
     if (els.excludeSelectorsInput) {
       const selectors = Array.isArray(settings.excludeSelectors) ? settings.excludeSelectors : [];
       els.excludeSelectorsInput.value = selectors.join("\n");
@@ -916,6 +961,289 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     showHint(hint || I18N.hintSaved || "Saved");
+  }
+
+  const GLOSSARY_STORAGE_KEY = window.BTE?.Glossary?.STORAGE_KEY || "bteGlossariesV1";
+  let glossaryRenderSeq = 0;
+
+  function readGlossaryStore() {
+    return new Promise((resolve) => {
+      const storage = chrome?.storage?.local;
+      if (!storage || typeof storage.get !== "function") {
+        resolve({});
+        return;
+      }
+      try {
+        storage.get([GLOSSARY_STORAGE_KEY], (data) => {
+          void chrome.runtime?.lastError;
+          const value = data && data[GLOSSARY_STORAGE_KEY];
+          resolve(value && typeof value === "object" && !Array.isArray(value) ? value : {});
+        });
+      } catch (_error) {
+        resolve({});
+      }
+    });
+  }
+
+  function writeGlossaryStore(value) {
+    return new Promise((resolve) => {
+      const storage = chrome?.storage?.local;
+      if (!storage || typeof storage.set !== "function") {
+        resolve({ ok: false, error: "storage unavailable" });
+        return;
+      }
+      try {
+        storage.set({ [GLOSSARY_STORAGE_KEY]: value }, () => {
+          const error = chrome.runtime?.lastError;
+          if (error) resolve({ ok: false, error: String(error.message || error) });
+          else resolve({ ok: true });
+        });
+      } catch (error) {
+        resolve({ ok: false, error: String(error?.message || error) });
+      }
+    });
+  }
+
+  function fillGlossaryMessage(template, value) {
+    return String(template || "").replace("{name}", value || "").replace("{error}", value || "");
+  }
+
+  function setGlossaryMessage(text) {
+    if (els.glossaryMessage) els.glossaryMessage.textContent = text || "";
+  }
+
+  async function persistGlossaryOrder(hint) {
+    if (!els.glossaryList || applying) return;
+    const ids = Array.from(els.glossaryList.querySelectorAll(".glossary-item"))
+      .map((item) => item.dataset.glossaryId)
+      .filter(Boolean);
+    const current = Array.isArray(settings?.glossaries) ? settings.glossaries : [];
+    const byId = new Map(current.map((item) => [item.id, item]));
+    const next = ids.map((id) => byId.get(id)).filter(Boolean);
+    if (next.length !== current.length) return;
+    if (next.every((item, index) => item.id === current[index]?.id)) return;
+    await persist({ glossaries: next }, hint);
+  }
+
+  let draggedGlossary = null;
+
+  function renderGlossaryList() {
+    if (!els.glossaryList) return;
+    const renderSeq = ++glossaryRenderSeq;
+    const list = Array.isArray(settings?.glossaries) ? settings.glossaries : [];
+    if (els.glossaryToggle) {
+      els.glossaryToggle.checked = settings?.learn?.glossary === true;
+      els.glossaryToggle.disabled = list.length === 0;
+    }
+    els.glossaryList.innerHTML = "";
+    if (!list.length) {
+      const empty = document.createElement("li");
+      empty.className = "hint glossary-empty";
+      empty.textContent = I18N.glossaryEmpty || "No glossaries imported.";
+      els.glossaryList.appendChild(empty);
+      return;
+    }
+    const statsElements = new Map();
+    list.forEach((glossary, index) => {
+      const name = glossary.name || glossary.id;
+      const item = document.createElement("li");
+      item.className = "glossary-item";
+      item.dataset.glossaryId = glossary.id;
+      item.draggable = true;
+      item.classList.toggle("enabled", glossary.enabled !== false);
+
+      const handle = document.createElement("span");
+      handle.className = "glossary-handle";
+      handle.tabIndex = 0;
+      handle.setAttribute("role", "button");
+      handle.setAttribute("aria-label", (I18N.serviceReorder || "Drag to reorder {name}").replace("{name}", name));
+      handle.title = (I18N.serviceReorder || "Drag to reorder {name}").replace("{name}", name);
+      handle.innerHTML = '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/><circle cx="9" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="9" cy="13" r="1.3"/></svg>';
+      handle.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        const sibling = event.key === "ArrowUp" ? item.previousElementSibling : item.nextElementSibling;
+        if (!sibling) return;
+        event.preventDefault();
+        if (event.key === "ArrowUp") sibling.before(item);
+        else sibling.after(item);
+        persistGlossaryOrder();
+        handle.focus();
+      });
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "checkbox glossary-checkbox";
+      checkbox.checked = glossary.enabled !== false;
+      checkbox.setAttribute("aria-label", name);
+      checkbox.addEventListener("change", () => {
+        const next = list.map((entry, entryIndex) =>
+          entryIndex === index ? { ...entry, enabled: checkbox.checked } : entry
+        );
+        persist({ glossaries: next });
+      });
+
+      const info = document.createElement("span");
+      info.className = "glossary-info";
+      const label = document.createElement("span");
+      label.className = "glossary-name";
+      label.textContent = name;
+      label.title = name;
+      const stats = document.createElement("span");
+      stats.className = "glossary-stats";
+      info.append(label, stats);
+      statsElements.set(glossary.id, stats);
+
+      const target = document.createElement("span");
+      target.className = "glossary-target";
+      target.textContent = glossary.targetLanguage || "en";
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "glossary-remove";
+      remove.textContent = "×";
+      remove.title = (I18N.glossaryRemove || "Remove {name}").replace("{name}", name);
+      remove.setAttribute("aria-label", remove.title);
+      remove.addEventListener("click", () => removeGlossary(glossary.id));
+
+      item.addEventListener("dragstart", (event) => {
+        if (event.target?.closest?.("input, button")) {
+          event.preventDefault();
+          return;
+        }
+        draggedGlossary = { item };
+        item.classList.add("dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          try {
+            event.dataTransfer.setData("text/plain", glossary.id);
+          } catch (_error) {}
+        }
+      });
+      item.addEventListener("dragover", (event) => {
+        if (!draggedGlossary || draggedGlossary.item === item) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        const rect = item.getBoundingClientRect();
+        const after = event.clientY > rect.top + rect.height / 2;
+        if (after) item.after(draggedGlossary.item);
+        else item.before(draggedGlossary.item);
+      });
+      item.addEventListener("drop", (event) => {
+        if (draggedGlossary) event.preventDefault();
+      });
+      item.addEventListener("dragend", () => {
+        item.classList.remove("dragging");
+        draggedGlossary = null;
+        persistGlossaryOrder();
+      });
+
+      item.append(handle, checkbox, info, target, remove);
+      els.glossaryList.appendChild(item);
+    });
+    readGlossaryStore().then((store) => {
+      if (renderSeq !== glossaryRenderSeq) return;
+      statsElements.forEach((statsEl, id) => {
+        const entries = store[id]?.entries;
+        if (!Array.isArray(entries)) return;
+        statsEl.textContent = (I18N.glossaryEntries || "Entries: {count}").replace(
+          "{count}",
+          entries.length.toLocaleString()
+        );
+      });
+    });
+  }
+
+  async function removeGlossary(id) {
+    const store = await readGlossaryStore();
+    const nextStore = { ...store };
+    delete nextStore[id];
+    const write = await writeGlossaryStore(nextStore);
+    if (!write.ok) {
+      setGlossaryMessage(fillGlossaryMessage(I18N.glossaryImportError || "Glossary error: {error}", write.error || "storage failed"));
+      return;
+    }
+    const nextList = (Array.isArray(settings?.glossaries) ? settings.glossaries : []).filter((item) => item.id !== id);
+    const partial = { glossaries: nextList };
+    if (!nextList.length && settings?.learn?.glossary === true) {
+      partial.learn = { glossary: false };
+    }
+    const next = await settingsManager.update(partial);
+    render(next);
+    sendToBiliTabs({ type: "bte:updateSettings", payload: partial });
+    setGlossaryMessage(I18N.glossaryRemoved || "Glossary removed");
+    showHint(I18N.glossaryRemoved || "Glossary removed");
+  }
+
+  async function importGlossaryFiles(files) {
+    const selected = Array.from(files || []);
+    if (!selected.length) return;
+    if (!window.BTE?.Glossary) {
+      setGlossaryMessage(fillGlossaryMessage(I18N.glossaryImportError || "Glossary error: {error}", "glossary unavailable"));
+      return;
+    }
+    const store = await readGlossaryStore();
+    const nextStore = { ...store };
+    const metadata = (Array.isArray(settings?.glossaries) ? settings.glossaries : []).map((item) => ({ ...item }));
+    const imported = [];
+    const errors = [];
+    let totalEntries = Object.values(nextStore).reduce(
+      (sum, bundle) => sum + (Array.isArray(bundle?.entries) ? bundle.entries.length : 0),
+      0
+    );
+    for (const file of selected) {
+      try {
+        if (file.size > 5 * 1024 * 1024) throw new Error("file is too large");
+        let raw;
+        try {
+          raw = JSON.parse(await file.text());
+        } catch (_error) {
+          throw new Error("invalid JSON");
+        }
+        const bundle = window.BTE.Glossary.validateBundle(raw);
+        const existingIndex = metadata.findIndex((item) => item.id === bundle.id);
+        const previousEntries = Array.isArray(nextStore[bundle.id]?.entries) ? nextStore[bundle.id].entries.length : 0;
+        const baseEntries = totalEntries - previousEntries;
+        if (baseEntries + bundle.entries.length > window.BTE.Glossary.MAX_TOTAL_ENTRIES) {
+          throw new Error("too many total entries");
+        }
+        const baseCount = metadata.filter((item) => item.id !== bundle.id).length;
+        if (baseCount >= window.BTE.Glossary.MAX_GLOSSARIES) {
+          throw new Error("too many glossaries");
+        }
+        nextStore[bundle.id] = bundle;
+        totalEntries = baseEntries + bundle.entries.length;
+        const entry = {
+          id: bundle.id,
+          name: bundle.name,
+          targetLanguage: bundle.targetLanguage,
+          enabled: existingIndex >= 0 ? metadata[existingIndex].enabled !== false : true,
+        };
+        if (existingIndex >= 0) metadata[existingIndex] = entry;
+        else metadata.push(entry);
+        imported.push(bundle.name);
+      } catch (error) {
+        errors.push(`${file.name}: ${error?.message || error}`);
+      }
+    }
+    if (imported.length) {
+      const write = await writeGlossaryStore(nextStore);
+      if (!write.ok) {
+        errors.push(write.error || "storage failed");
+      } else {
+        const next = await settingsManager.update({ glossaries: metadata });
+        render(next);
+        sendToBiliTabs({ type: "bte:updateSettings", payload: { glossaries: metadata } });
+      }
+    }
+    const parts = [];
+    if (imported.length) {
+      parts.push((I18N.glossaryImported || "Imported {name}").replace("{name}", imported.join(", ")));
+    }
+    if (errors.length) {
+      parts.push(fillGlossaryMessage(I18N.glossaryImportError || "Glossary error: {error}", errors.join("; ")));
+    }
+    setGlossaryMessage(parts.join(" "));
+    if (imported.length) showHint(I18N.hintSaved || "Saved");
   }
 
   async function getCachedUpdateInfo() {
@@ -982,8 +1310,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       if (!response.ok) throw new Error(`GitHub release check failed (${response.status})`);
       const data = await response.json();
-      const tag = String(data?.tag_name || "").trim();
-      if (!tag) return;
+      const marker = /<!--\s*firefox-build-version:([0-9]+(?:\.[0-9]+){1,3})\s*-->/.exec(String(data?.body || ""));
+      const fallbackTag = String(data?.tag_name || "").trim();
+      const tag = marker
+        ? marker[1]
+        : /^\d+(?:\.\d+){1,3}$/.test(fallbackTag)
+          ? fallbackTag
+          : "";
+      if (!tag) throw new Error("GitHub release version missing");
       await setCachedUpdateInfo({
         tag,
         checkedAt: now,
@@ -995,6 +1329,119 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         setUpdateStatus("updFailed");
       }
+    }
+  }
+
+  function detectStandalonePage() {
+    if (location.hash) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      if (!chrome?.tabs?.getCurrent) {
+        resolve(false);
+        return;
+      }
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(!!value);
+      };
+      try {
+        const maybePromise = chrome.tabs.getCurrent((tab) => {
+          void chrome.runtime?.lastError;
+          finish(tab);
+        });
+        if (maybePromise && typeof maybePromise.then === "function") {
+          maybePromise.then((tab) => finish(tab)).catch(() => finish(false));
+        }
+      } catch (_error) {
+        finish(false);
+      }
+    });
+  }
+
+  function openOptionsPanel(panelId) {
+    const hash = hashForPanel(panelId);
+    const url = chrome?.runtime?.getURL
+      ? chrome.runtime.getURL(`popup.html${hash ? `#${hash}` : ""}`)
+      : `popup.html${hash ? `#${hash}` : ""}`;
+    if (chrome?.tabs?.create) {
+      chrome.tabs.create({ url });
+      return;
+    }
+    window.open(url, "_blank", "noopener");
+  }
+
+  function hashForPanel(panelId) {
+    const name = String(panelId || "").replace(/^panel/, "");
+    return name ? name.charAt(0).toLowerCase() + name.slice(1) : "";
+  }
+
+  function resetStageScroll() {
+    const stage = document.querySelector(".stage");
+    if (stage) {
+      stage.scrollLeft = 0;
+      stage.scrollTop = 0;
+    }
+    if (document.scrollingElement) {
+      document.scrollingElement.scrollLeft = 0;
+      document.scrollingElement.scrollTop = 0;
+    }
+  }
+
+  function closeAllPanels() {
+    document.querySelectorAll(".view-panel.open").forEach((panel) => panel.classList.remove("open"));
+  }
+
+  function openPanel(panelId, options = {}) {
+    const panel = document.getElementById(panelId);
+    if (!panel || !panel.classList.contains("view-panel")) return false;
+    if (options.instant) panel.classList.add("instant");
+    closeAllPanels();
+    panel.classList.add("open");
+    resetStageScroll();
+    if (options.instant) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => panel.classList.remove("instant"));
+      });
+    }
+    if (options.syncHash && standalone) {
+      const nextHash = `#${encodeURIComponent(hashForPanel(panelId))}`;
+      if (location.hash !== nextHash) {
+        history.replaceState(null, "", `${location.pathname}${location.search}${nextHash}`);
+      }
+    }
+    return true;
+  }
+
+  function dismissPanels() {
+    closeAllPanels();
+    resetStageScroll();
+    if (standalone && location.hash) {
+      history.replaceState(null, "", `${location.pathname}${location.search}`);
+    }
+  }
+
+  function panelIdFromHash() {
+    if (!location.hash) return "";
+    let raw = "";
+    try {
+      raw = decodeURIComponent(location.hash.slice(1));
+    } catch (_error) {
+      raw = "";
+    }
+    if (!raw) return "";
+    const candidate = `panel${raw.charAt(0).toUpperCase()}${raw.slice(1)}`;
+    const panel = document.getElementById(candidate);
+    return panel && panel.classList.contains("view-panel") ? candidate : "";
+  }
+
+  function syncPanelWithHash() {
+    if (!standalone) return;
+    const id = panelIdFromHash();
+    if (id) openPanel(id, { instant: true });
+    else {
+      closeAllPanels();
+      resetStageScroll();
     }
   }
 
@@ -1021,6 +1468,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   buildLanguageSelect();
   buildLanguageDropdown();
   render(settings);
+  if (standalone) syncPanelWithHash();
+  window.addEventListener("hashchange", () => {
+    if (standalone) syncPanelWithHash();
+  });
+  window.addEventListener("load", () => {
+    resetStageScroll();
+    if (standalone) syncPanelWithHash();
+  });
   if (els.aboutVersion) els.aboutVersion.textContent = localVersion;
   if (els.installSource) els.installSource.textContent = detectInstallSource();
   checkForUpdates();
@@ -1051,6 +1506,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (event.clientY > rect.bottom) {
       event.preventDefault();
       els.serviceList.appendChild(draggedService.item);
+    }
+  });
+  els.glossaryList?.addEventListener("dragover", (event) => {
+    if (!draggedGlossary || draggedGlossary.item === event.target.closest?.(".glossary-item")) return;
+    const items = Array.from(els.glossaryList.querySelectorAll(".glossary-item"));
+    const last = items[items.length - 1];
+    if (!last || draggedGlossary.item === last) return;
+    const rect = last.getBoundingClientRect();
+    if (event.clientY > rect.bottom) {
+      event.preventDefault();
+      els.glossaryList.appendChild(draggedGlossary.item);
     }
   });
 
@@ -1123,14 +1589,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.querySelectorAll("[data-open]").forEach((btn) =>
     btn.addEventListener("click", () => {
-      const panel = document.getElementById(btn.dataset.open);
-      if (panel) panel.classList.add("open");
-      if (btn.dataset.open === "panelSettings") refreshCacheCount();
+      const panelId = btn.dataset.open;
+      if (openPanel(panelId, { syncHash: standalone }) && panelId === "panelSettings") refreshCacheCount();
     })
   );
   document.querySelectorAll("[data-close]").forEach((btn) =>
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".view-panel.open").forEach((p) => p.classList.remove("open"));
+      dismissPanels();
     })
   );
 
@@ -1150,13 +1615,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.properNounsToggle?.addEventListener("change", () =>
     persist({ learn: { properNouns: els.properNounsToggle.checked } })
   );
-  els.hoyoverseGlossaryToggle?.addEventListener("change", () => {
-    if (els.hoyoverseGlossaryToggle.disabled) return;
-    persist({ learn: { hoyoverseGlossary: els.hoyoverseGlossaryToggle.checked } });
+  els.glossaryToggle?.addEventListener("change", () => {
+    if (els.glossaryToggle.disabled) return;
+    persist({ learn: { glossary: els.glossaryToggle.checked } });
   });
   els.fitTextToggle?.addEventListener("change", () =>
     persist({ learn: { fitText: els.fitTextToggle.checked } })
   );
+  els.glossaryImportBtn?.addEventListener("click", () => {
+    if (!standalone) {
+      openOptionsPanel("panelGlossaries");
+      return;
+    }
+    els.glossaryFileInput?.click();
+  });
+  els.glossaryBrowseBtn?.addEventListener("click", () => openLink(`${REPO_URL}/tree/main/glossaries`));
+  els.glossaryFileInput?.addEventListener("change", async () => {
+    const files = Array.from(els.glossaryFileInput.files || []);
+    els.glossaryFileInput.value = "";
+    await importGlossaryFiles(files);
+  });
   els.hoverTranslateToggle?.addEventListener("change", () =>
     persist({ learn: { hoverTranslate: els.hoverTranslateToggle.checked } })
   );
@@ -1178,17 +1656,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     showHint(I18N.hintCacheCleared || "Cache cleared");
   });
 
-  els.githubBtn.addEventListener("click", () => openLink("https://github.com/LazyScar/BiliBili-To-English"));
-  els.docsBtn.addEventListener("click", () => openLink("https://github.com/LazyScar/BiliBili-To-English#readme"));
-  els.updateBtn.addEventListener("click", () => {
-    openLink(isFirefox() ? FIREFOX_ADDON_PAGE : GITHUB_RELEASE_PAGE);
-  });
-  els.verNew?.addEventListener("click", () => {
-    openLink(isFirefox() ? FIREFOX_ADDON_PAGE : GITHUB_RELEASE_PAGE);
-  });
-  els.updateBannerGo?.addEventListener("click", () => {
-    openLink(isFirefox() ? FIREFOX_ADDON_PAGE : GITHUB_RELEASE_PAGE);
-  });
+  els.githubBtn.addEventListener("click", () => openLink(REPO_URL));
+  els.docsBtn.addEventListener("click", () => openLink(`${REPO_URL}#readme`));
+  els.updateBtn.addEventListener("click", () => openLink(GITHUB_RELEASE_PAGE));
+  els.verNew?.addEventListener("click", () => openLink(GITHUB_RELEASE_PAGE));
+  els.updateBannerGo?.addEventListener("click", () => openLink(GITHUB_RELEASE_PAGE));
   els.updateBannerClose?.addEventListener("click", () => {
     updateDismissed = true;
     els.updateBanner.classList.remove("show");

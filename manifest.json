@@ -43,6 +43,10 @@
       "128": "icon128.png"
     }
   },
+  "options_ui": {
+    "page": "popup.html",
+    "open_in_tab": true
+  },
   "background": {
     "service_worker": "background.js",
     "scripts": [
@@ -86,11 +90,7 @@
         "translation/properNouns.js",
         "translation/cacheStore.js",
         "translation/slang.js",
-        "translation/glossaries/genshin.js",
-        "translation/glossaries/honkai-star-rail.js",
-        "translation/glossaries/zenless-zone-zero.js",
-        "translation/glossaries/petit-planet.js",
-        "translation/hoyoverseGlossary.js",
+        "translation/glossary.js",
         "translation/TranslationManager.js",
         "dom/DomTranslator.js",
         "captions/CaptionManager.js",

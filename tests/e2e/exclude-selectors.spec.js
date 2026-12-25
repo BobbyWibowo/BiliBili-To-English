@@ -32,7 +32,6 @@ test("leaves excluded elements and their attributes untranslated", async ({ exte
     await chrome.storage.sync.set({
       bteSettingsV2: {
         excludeSelectors: [".excluded"],
-        learn: { hoyoverseGlossary: true },
       },
     });
   });
@@ -54,7 +53,7 @@ test("leaves excluded elements and their attributes untranslated", async ({ exte
 
   const page = await extension.context.newPage();
   await page.goto("https://www.bilibili.com/");
-  await expect(page.locator("#included")).toHaveText("Hu Tao");
+  await expect(page.locator("#included")).toHaveText("Walnut");
   await expect(page.locator("#excluded")).toHaveText("胡桃");
   await expect(page.locator("#excluded-child span")).toHaveText("胡桃");
   await expect(page.locator("#excluded-attr")).toHaveAttribute("title", "胡桃");

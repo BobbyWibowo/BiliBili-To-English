@@ -9,7 +9,7 @@ test("translates a Bilibili-like homepage, trending links, attributes, and shado
         enabled: true,
         targetLanguage: "en",
         enabledServices: ["google"],
-        learn: { hoyoverseGlossary: false },
+        learn: { glossary: false },
         cache: {
           enabled: true,
           ttlMs: 365 * 24 * 60 * 60 * 1000,

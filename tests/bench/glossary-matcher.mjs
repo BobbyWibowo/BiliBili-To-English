@@ -3,45 +3,35 @@ import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 import vm from "node:vm";
 
-const source = readFileSync(resolve(process.cwd(), "translation/hoyoverseGlossary.js"), "utf8");
-const dataSources = [
-  "translation/glossaries/genshin.js",
-  "translation/glossaries/honkai-star-rail.js",
-  "translation/glossaries/zenless-zone-zero.js",
-  "translation/glossaries/petit-planet.js",
-].map((file) => readFileSync(resolve(process.cwd(), file), "utf8"));
+const source = readFileSync(resolve(process.cwd(), "translation/glossary.js"), "utf8");
+const baseBundle = JSON.parse(readFileSync(resolve(process.cwd(), "glossaries/bte/genshin-glossary.json"), "utf8"));
 
 function loadGlossary(extraEntries = 0) {
-  let genshinSource = dataSources[0];
-  if (extraEntries > 0) {
-    const rows = [];
-    for (let index = 0; index < extraEntries; index += 1) {
-      const zh = `龘${String.fromCharCode(0x4e00 + Math.floor(index / 200))}${String.fromCharCode(0x4e00 + (index % 200))}`;
-      rows.push(`        [${JSON.stringify(zh)}, ${JSON.stringify(`Synthetic-${index}`)}, 0.97],`);
-    }
-    const updated = genshinSource.replace(
-      "      generic: [\n",
-      `      synthetic: [\n${rows.join("\n")}\n      ],\n      generic: [\n`
-    );
-    if (updated === genshinSource) throw new Error("Could not inject synthetic entries");
-    genshinSource = updated;
-  }
-  const code = [genshinSource, ...dataSources.slice(1), source].join("\n");
   const sandbox = { window: {} };
-  vm.runInNewContext(code, sandbox);
-  return sandbox.window.BTE.HoyoverseGlossary;
+  vm.runInNewContext(source, sandbox);
+  const glossary = sandbox.window.BTE.Glossary;
+  const bundle = {
+    ...baseBundle,
+    entries: baseBundle.entries.slice(),
+  };
+  for (let index = 0; index < extraEntries; index += 1) {
+    const sourceTerm = `龘${String.fromCharCode(0x4e00 + Math.floor(index / 200))}${String.fromCharCode(0x4e00 + (index % 200))}`;
+    bundle.entries.push({ source: sourceTerm, target: `Synthetic-${index}`, confidence: 0.97 });
+  }
+  glossary.configure([bundle]);
+  return glossary;
 }
 
 function buildLegacy(glossary) {
   const inline = glossary.entries
     .filter(([, , confidence]) => confidence >= glossary.inlineConfidence)
-    .map(([zh, en]) => [zh, en]);
+    .map(([sourceTerm, target]) => [sourceTerm, target]);
   const sorted = inline.slice().sort((a, b) =>
     b[0].length - a[0].length || a[0].localeCompare(b[0], "zh")
   );
   const map = new Map(inline);
   const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const regex = new RegExp(sorted.map(([zh]) => escape(zh)).join("|"), "g");
+  const regex = new RegExp(sorted.map(([sourceTerm]) => escape(sourceTerm)).join("|"), "g");
   return (text) =>
     String(text || "")
       .replace(regex, (match) => ` ${map.get(match)} `)

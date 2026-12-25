@@ -13,7 +13,7 @@ function createDom({ excludeSelectors = [], hover = false, cached = null } = {})
     excludeSelectors,
     areas: { page: true, comments: true, dynamic: true, danmaku: true, captions: true, creatorPages: true },
     bilingual: { page: "off", comments: "off", dynamic: "off", danmaku: "off", captions: "off" },
-    learn: { hoyoverseGlossary: true, fitText: false, hoverTranslate: hover },
+    learn: { glossary: true, fitText: false, hoverTranslate: hover },
   };
   const translationManager = {
     peekCached: () => cached || { translation: null, fromCache: false },

@@ -16,7 +16,7 @@ function makeSettings() {
       maxEntries: 2000,
       maxBytes: 4 * 1024 * 1024,
     },
-    learn: { properNouns: false, hoyoverseGlossary: false },
+    learn: { properNouns: false, glossary: false },
     deepl: { apiKey: "", endpointMode: "auto" },
     microsoft: { apiKey: "", region: "", useAzure: false },
     baidu: { appid: "", secret: "" },

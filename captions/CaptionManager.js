@@ -527,8 +527,9 @@
       const engineChanged =
         prev && this.serviceSignature(prev) !== this.serviceSignature(nextSettings);
       const glossaryActive = (settings) =>
-        settings?.learn?.hoyoverseGlossary === true &&
-        String(settings?.targetLanguage || "en").trim().toLowerCase().split(/[-_]/)[0] === "en";
+        settings?.learn?.glossary === true
+          ? `on:${settings?.glossaryRevision || ""}`
+          : "off";
       const glossaryChanged = prev && glossaryActive(prev) !== glossaryActive(nextSettings);
       const sameVideo = videoIdentity(this.lastUrl) === videoIdentity(location.href);
       if (!sameVideo || langChanged || engineChanged || glossaryChanged) {
@@ -1368,7 +1369,10 @@
     buildVideoCacheKey(context) {
       const serviceKey = this.serviceSignature();
       const lang = this.settings?.targetLanguage || "en";
-      const glossary = this.settings?.learn?.hoyoverseGlossary === true ? "glossary-on" : "glossary-off";
+      const glossary =
+        this.settings?.learn?.glossary === true
+          ? `glossary-on-${this.settings?.glossaryRevision || ""}`
+          : "glossary-off";
       return `${context.key}::${serviceKey}::${lang}::${this.currentTrackKey()}::${glossary}::${this.cacheEpoch}`;
     }
 

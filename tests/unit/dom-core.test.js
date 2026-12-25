@@ -12,7 +12,7 @@ function createDom({ bilingual = "off", hover = false, translate = null } = {}) 
     targetLanguage: "en",
     areas: { page: true, comments: true, dynamic: true, danmaku: true, captions: true, creatorPages: true },
     bilingual: { page: bilingual, comments: "off", dynamic: "off", danmaku: "off", captions: "off" },
-    learn: { hoyoverseGlossary: false, fitText: false, hoverTranslate: hover },
+    learn: { glossary: false, fitText: false, hoverTranslate: hover },
   };
   const translationManager = {
     peekCached: (source) => ({

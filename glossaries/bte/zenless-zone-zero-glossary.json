@@ -1,0 +1,1047 @@
+{
+  "schema": "bte-glossary",
+  "schemaVersion": 1,
+  "id": "zenless-zone-zero-glossary",
+  "name": "Zenless Zone Zero",
+  "targetLanguage": "en",
+  "entries": [
+    {
+      "source": "爱丽丝",
+      "target": "Alice",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "安比",
+      "target": "Anby",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "安东",
+      "target": "Anton",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "爱芮",
+      "target": "Aria",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "耀嘉音",
+      "target": "Astra Yao",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "般岳",
+      "target": "Banyue",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "本",
+      "target": "Ben",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "比利",
+      "target": "Billy",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "柏妮思",
+      "target": "Burnice",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "凯撒",
+      "target": "Caesar",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "希希芙",
+      "target": "Cissia",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "克拉蕾",
+      "target": "Claret",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "可琳",
+      "target": "Corin",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "琉音",
+      "target": "Dialyn",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "艾莲",
+      "target": "Ellen",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "伊芙琳",
+      "target": "Evelyn",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "格莉丝",
+      "target": "Grace",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "悠真",
+      "target": "Harumasa",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "雨果",
+      "target": "Hugo",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "简",
+      "target": "Jane",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "橘福福",
+      "target": "Ju Fufu",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "卡芙卡",
+      "target": "Kafka",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "珂蕾妲",
+      "target": "Koleda",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "莱特",
+      "target": "Lighter",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "卢西娅",
+      "target": "Lucia",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "露西",
+      "target": "Lucy",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "莱卡恩",
+      "target": "Lycaon",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "真斗",
+      "target": "Manato",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "雅",
+      "target": "Miyabi",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "南宫羽",
+      "target": "Nangong Yu",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "猫又",
+      "target": "Nekomata",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "妮可",
+      "target": "Nicole",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "诺姆",
+      "target": "Norma",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "奥菲丝&「鬼火」",
+      "target": "Orphie & Magus",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "潘引壶",
+      "target": "Pan Yinhu",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "菲欧妮",
+      "target": "Phoenix",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "派派",
+      "target": "Piper",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "普罗米娅",
+      "target": "Promeia",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "波可娜",
+      "target": "Pulchra",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "佩洛伊斯",
+      "target": "Pyrois",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "青衣",
+      "target": "Qingyi",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "蕾米埃尔",
+      "target": "Remielle",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "丽娜",
+      "target": "Rina",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "知更鸟",
+      "target": "Robin",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "洛克茜",
+      "target": "Roxy",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "「席德」",
+      "target": "Seed",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "赛斯",
+      "target": "Seth",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "赛维里安",
+      "target": "Severian",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "希格莉德",
+      "target": "Sigrid",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "零号·安比",
+      "target": "Soldier 0 - Anby",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "「11号」",
+      "target": "Soldier 11",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "苍角",
+      "target": "Soukaku",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "星徽·比利",
+      "target": "Starlight - Billy",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "挽昼",
+      "target": "Sunbringer",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "千夏",
+      "target": "Sunna",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "「扳机」",
+      "target": "Trigger",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "维琳娜",
+      "target": "Velina",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "薇薇安",
+      "target": "Vivian",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "柳",
+      "target": "Yanagi",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "叶瞬光",
+      "target": "Ye Shunguang",
+      "confidence": 0.92,
+      "group": "characters"
+    },
+    {
+      "source": "伊德海莉",
+      "target": "Yidhari",
+      "confidence": 0.97,
+      "group": "characters"
+    },
+    {
+      "source": "仪玄",
+      "target": "Yixuan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "柚叶",
+      "target": "Yuzuha",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "照",
+      "target": "Zhao",
+      "confidence": 0.3,
+      "group": "characters"
+    },
+    {
+      "source": "朱鸢",
+      "target": "Zhu Yuan",
+      "confidence": 0.55,
+      "group": "characters"
+    },
+    {
+      "source": "德蕾琪娜",
+      "target": "Dracaene",
+      "confidence": 0.97,
+      "group": "nameParts"
+    },
+    {
+      "source": "艾尔妲",
+      "target": "Eldreda",
+      "confidence": 0.92,
+      "group": "nameParts"
+    },
+    {
+      "source": "星见",
+      "target": "Hoshimi",
+      "confidence": 0.55,
+      "group": "nameParts"
+    },
+    {
+      "source": "林德薇恩",
+      "target": "Lindverne",
+      "confidence": 0.97,
+      "group": "nameParts"
+    },
+    {
+      "source": "「鬼火」",
+      "target": "Magus",
+      "confidence": 0.92,
+      "group": "nameParts"
+    },
+    {
+      "source": "奥菲丝",
+      "target": "Orphie",
+      "confidence": 0.92,
+      "group": "nameParts"
+    },
+    {
+      "source": "[空洞]航天城",
+      "target": "[Hollow] Aerospace City",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "[空洞]斯卡莫空洞",
+      "target": "[Hollow] Scamall Hollow",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "[管制区]布亚斯特",
+      "target": "[Restricted Area] Booastrum",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "[管制区]维尔乌姆",
+      "target": "[Restricted Area] Vyrium",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "芭莱大厦前",
+      "target": "Ballet Twins Road",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "野火镇",
+      "target": "Blazewood",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "布亚斯特城区",
+      "target": "Booastrum District",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "黑雁工地旧址",
+      "target": "Brant Street Construction Site",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "天之算枢",
+      "target": "Celestial Nexus",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "澄辉坪",
+      "target": "Failume Heights",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "失落的机动要塞",
+      "target": "Fallen Mecha Stronghold",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "绮梦度假村",
+      "target": "Fantasy Resort",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "法努斯区",
+      "target": "Faunus Quarter",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "HAND总部",
+      "target": "HAND Headquarters",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "HIA俱乐部",
+      "target": "HIA Club",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "雅努斯区",
+      "target": "Janus Quarter",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "光映广场",
+      "target": "Lumina Square",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "光映站",
+      "target": "Lumina Station",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "玛瑟尔游乐岛",
+      "target": "Marcel Bootopia",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "地铁站",
+      "target": "Metro Station",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "密涅瓦区",
+      "target": "Minerva Quarter",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "新艾利都",
+      "target": "New Eridu",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "奥蒙德研究站",
+      "target": "Omond Research Station",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "外环",
+      "target": "Outer Ring",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "车库",
+      "target": "Parking Lot",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "普鲁托区",
+      "target": "Pluto Quarter",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "厄匹斯港口",
+      "target": "Port Elpis",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "治安局办事处",
+      "target": "Public Security Office",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "热望角",
+      "target": "Reverb Arena",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "罗斯凯利法",
+      "target": "Roscaelifer",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "斯科特哨站",
+      "target": "Scott Outpost",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "对空六课办公室",
+      "target": "Section 6 Office",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "六分街",
+      "target": "Sixth Street",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "六分街站",
+      "target": "Sixth Street Station",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "星环",
+      "target": "Starloop",
+      "confidence": 0.55,
+      "group": "nations"
+    },
+    {
+      "source": "索恩区",
+      "target": "Throne Quarter",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "塔顶密室",
+      "target": "Upper Sanctum",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "录像店",
+      "target": "Video Store",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "伏尔甘区",
+      "target": "Vulcan Quarter",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "维尔乌姆城区",
+      "target": "Vyrium District",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "卫非地",
+      "target": "Waifei Peninsula",
+      "confidence": 0.92,
+      "group": "nations"
+    },
+    {
+      "source": "泽尼希航天城",
+      "target": "Zenith Aerospace City",
+      "confidence": 0.97,
+      "group": "nations"
+    },
+    {
+      "source": "亚契",
+      "target": "Arche",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "贝莉奥拉·维克",
+      "target": "Beliora Vike",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "大老爹",
+      "target": "Big Daddy",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "伯顿·拉文洛克",
+      "target": "Burton Ravenlock",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "卡米尔",
+      "target": "Camille",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "卡洛丝·阿尔娜",
+      "target": "Carole Arna",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "查尔斯·珀尔曼",
+      "target": "Charles Perlman",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "达米安·布莱克伍德",
+      "target": "Damian Blackwood",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "蒂娜",
+      "target": "Dina",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "洛尔医生",
+      "target": "Dr. Lohr",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "德蕾琪娜·挽昼",
+      "target": "Dracaene Sunbringer",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "艾尔妲·挽昼",
+      "target": "Eldreda Sunbringer",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "伊埃斯",
+      "target": "Eous",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "菲洛克斯",
+      "target": "Ferox",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "哈特曼·拉文洛克",
+      "target": "Hartman Ravenlock",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "星见宗一郎",
+      "target": "Hoshimi Souichirou",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "伊瑟尔德",
+      "target": "Isolde",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "老杰克",
+      "target": "Jack",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "乔伊斯",
+      "target": "Joyous",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "贾斯汀·布林格",
+      "target": "Justin Bringer",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "卡萨",
+      "target": "Kasa",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "霍尔斯·贝洛伯格",
+      "target": "Khors Belobog",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "兰登",
+      "target": "Landon",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "林德薇恩·挽昼",
+      "target": "Lindverne Sunbringer",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "缄枢",
+      "target": "Lockspring",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "陆衡舟",
+      "target": "Lu Hengzhou",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "卢修斯",
+      "target": "Lucius",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "卢克罗",
+      "target": "Lucro",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "梅弗劳尔市长",
+      "target": "Mayor Mayflower",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "「白佬」米格尔",
+      "target": "Miguel Silver",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "莫塞因特",
+      "target": "Mosseint",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "梅若拉可司教",
+      "target": "Overseer Mevorakh",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "「法厄同」",
+      "target": "Phaethon",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "庞培",
+      "target": "Pompey",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "芮恩",
+      "target": "Rain",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "罗穆尔",
+      "target": "Romeul",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "莎拉·弗洛伦",
+      "target": "Sarah Floren",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "塞蕾娜",
+      "target": "Serena",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "牧羊人",
+      "target": "Shepherd",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "希娜",
+      "target": "Sienna",
+      "confidence": 0.55,
+      "group": "npcs"
+    },
+    {
+      "source": "特里薇亚",
+      "target": "Truvia",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "薇斯珀",
+      "target": "Vesper",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "维戈·莫斯",
+      "target": "Viggo Moss",
+      "confidence": 0.97,
+      "group": "npcs"
+    },
+    {
+      "source": "叶释渊",
+      "target": "Ye Shiyuan",
+      "confidence": 0.92,
+      "group": "npcs"
+    },
+    {
+      "source": "储蓄电量",
+      "target": "Backup Battery Charge",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "电量",
+      "target": "Battery Charge",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "丁尼",
+      "target": "Denny",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "驱动盘",
+      "target": "Drive Disc",
+      "confidence": 0.92,
+      "group": "generic"
+    },
+    {
+      "source": "加密母带",
+      "target": "Encrypted Master Tape",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "以太电池",
+      "target": "Ether Battery",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "绳网信用",
+      "target": "Inter-Knot Credit",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "绳网等级",
+      "target": "Inter-Knot Level",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "绳网会员",
+      "target": "Inter-Knot Membership",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "原装母带",
+      "target": "Master Tape",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "菲林底片",
+      "target": "Monochrome",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "丽都城募",
+      "target": "New Eridu City Fund",
+      "confidence": 0.97,
+      "group": "generic"
+    },
+    {
+      "source": "菲林",
+      "target": "Polychrome",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "调频",
+      "target": "Signal Search",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "音擎",
+      "target": "W-Engine",
+      "confidence": 0.55,
+      "group": "generic"
+    },
+    {
+      "source": "绝区零",
+      "target": "Zenless Zone Zero",
+      "confidence": 1,
+      "group": "generic"
+    }
+  ]
+}

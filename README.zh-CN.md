@@ -26,6 +26,7 @@
 - [安装](#安装)
 - [截图](#截图)
 - [功能](#功能)
+- [可选术语集](#可选术语集)
 - [支持的语言](#支持的语言)
 - [原理](#原理)
 - [常见问题](#常见问题)
@@ -80,6 +81,21 @@
 - Alt+Shift+Y 开启/关闭翻译
 - 工具栏弹出式语言选择器，带国旗图标
 - 自动记住语言偏好
+
+---
+
+## 可选术语集
+
+扩展**不内置术语集**；请在弹出主菜单的 **术语集** 面板中按需导入 JSON 列表。术语集会在翻译前替换已知的中文名称和术语；列表顺序即重叠条目的优先级。
+
+| 游戏 | 扩展术语集（JSON） | FluentRead 导出（TSV） |
+| --- | --- | --- |
+| 原神 | [下载](./glossaries/bte/genshin-glossary.json) | [下载](./glossaries/fluentread/genshin-glossary.tsv) |
+| 崩坏：星穹铁道 | [下载](./glossaries/bte/honkai-star-rail-glossary.json) | [下载](./glossaries/fluentread/honkai-star-rail-glossary.tsv) |
+| 绝区零 | [下载](./glossaries/bte/zenless-zone-zero-glossary.json) | [下载](./glossaries/fluentread/zenless-zone-zero-glossary.tsv) |
+| 星布谷地 | [下载](./glossaries/bte/petit-planet-glossary.json) | [下载](./glossaries/fluentread/petit-planet-glossary.tsv) |
+
+JSON 格式、置信度规则与 FluentRead 兼容性说明见 [`glossaries/README.md`](./glossaries/README.md)。
 
 ---
 

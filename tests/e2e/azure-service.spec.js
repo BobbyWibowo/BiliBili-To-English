@@ -11,7 +11,7 @@ test("uses Azure Translator as a standalone service with key/region and no web f
         serviceOrder: ["azure", "google", "microsoft", "yandex", "deepl", "baidu", "youdao", "papago"],
         enabledServices: ["azure"],
         azure: { apiKey: "test-key", region: "eastus" },
-        learn: { hoyoverseGlossary: false, properNouns: false, fitText: false },
+        learn: { glossary: false, properNouns: false, fitText: false },
         cache: { enabled: false },
       },
     });
@@ -69,7 +69,7 @@ test("falls back to the next enabled service when Azure fails without using Micr
         serviceOrder: ["azure", "google", "microsoft", "yandex", "deepl", "baidu", "youdao", "papago"],
         enabledServices: ["azure", "google"],
         azure: { apiKey: "test-key", region: "eastus" },
-        learn: { hoyoverseGlossary: false, properNouns: false, fitText: false },
+        learn: { glossary: false, properNouns: false, fitText: false },
         cache: { enabled: false },
       },
     });

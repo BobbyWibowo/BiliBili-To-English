@@ -721,19 +721,19 @@
     }
 
     applyGlossaryInlineInfo(text, targetLanguage) {
-      if (!ROOT.HoyoverseGlossary) return { text, applied: false };
-      if (!this.settings || !this.settings.learn || this.settings.learn.hoyoverseGlossary !== true) {
+      if (!ROOT.Glossary) return { text, applied: false };
+      if (!this.settings || !this.settings.learn || this.settings.learn.glossary !== true) {
         return { text, applied: false };
       }
-      if (typeof ROOT.HoyoverseGlossary.inlineProtectedInfo === "function") {
-        return ROOT.HoyoverseGlossary.inlineProtectedInfo(text, targetLanguage);
+      if (typeof ROOT.Glossary.inlineProtectedInfo === "function") {
+        return ROOT.Glossary.inlineProtectedInfo(text, targetLanguage);
       }
-      if (typeof ROOT.HoyoverseGlossary.inlineProtected === "function") {
-        const next = ROOT.HoyoverseGlossary.inlineProtected(text, targetLanguage);
+      if (typeof ROOT.Glossary.inlineProtected === "function") {
+        const next = ROOT.Glossary.inlineProtected(text, targetLanguage);
         return { text: next, applied: next !== text };
       }
-      if (typeof ROOT.HoyoverseGlossary.inline !== "function") return { text, applied: false };
-      const next = ROOT.HoyoverseGlossary.inline(text, targetLanguage);
+      if (typeof ROOT.Glossary.inline !== "function") return { text, applied: false };
+      const next = ROOT.Glossary.inline(text, targetLanguage);
       return { text: next, applied: next !== text };
     }
 
@@ -742,35 +742,29 @@
     }
 
     restoreGlossaryText(text) {
-      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.restore !== "function") return text;
-      return ROOT.HoyoverseGlossary.restore(text);
+      if (!ROOT.Glossary || typeof ROOT.Glossary.restore !== "function") return text;
+      return ROOT.Glossary.restore(text);
     }
 
     stripGlossaryTokens(text) {
-      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.stripProtectedTokens !== "function") {
+      if (!ROOT.Glossary || typeof ROOT.Glossary.stripProtectedTokens !== "function") {
         return String(text || "");
       }
-      return ROOT.HoyoverseGlossary.stripProtectedTokens(text);
+      return ROOT.Glossary.stripProtectedTokens(text);
     }
 
     hasMissingGlossaryTokens(source, translated) {
-      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.missingTokens !== "function") return false;
-      return ROOT.HoyoverseGlossary.missingTokens(source, translated);
+      if (!ROOT.Glossary || typeof ROOT.Glossary.missingTokens !== "function") return false;
+      return ROOT.Glossary.missingTokens(source, translated);
     }
 
     getGlossaryExact(text, targetLanguage, options) {
-      if (!ROOT.HoyoverseGlossary || typeof ROOT.HoyoverseGlossary.exact !== "function") return null;
-      if (!this.settings || !this.settings.learn || this.settings.learn.hoyoverseGlossary !== true) return null;
-      if (
-        typeof ROOT.HoyoverseGlossary.isEnglishTarget === "function" &&
-        !ROOT.HoyoverseGlossary.isEnglishTarget(targetLanguage)
-      ) {
-        return null;
-      }
-      const exact = ROOT.HoyoverseGlossary.exact(text);
+      if (!ROOT.Glossary || typeof ROOT.Glossary.exact !== "function") return null;
+      if (!this.settings || !this.settings.learn || this.settings.learn.glossary !== true) return null;
+      const exact = ROOT.Glossary.exact(text, targetLanguage);
       if (exact) return exact;
-      if (typeof ROOT.HoyoverseGlossary.exactEnvelope !== "function") return null;
-      const envelope = ROOT.HoyoverseGlossary.exactEnvelope(text);
+      if (typeof ROOT.Glossary.exactEnvelope !== "function") return null;
+      const envelope = ROOT.Glossary.exactEnvelope(text, targetLanguage);
       if (!envelope) return null;
       return (
         this.postprocessTranslationText(envelope, text, {
@@ -1163,6 +1157,15 @@
         } catch (_error) {
         }
       });
+    }
+
+    invalidateGlossaryCaches() {
+      this.sessionCache.clear();
+      this.sessionBytes = 0;
+      this.memoryCache.clear();
+      this.knownOutputs.clear();
+      this.failureBackoff.clear();
+      this.pendingPromotion.clear();
     }
 
     async clearAllCaches() {

@@ -11,6 +11,7 @@ if (command !== "build") {
 
 const FORBIDDEN_DIRECTORIES = new Set([
   "tests",
+  "glossaries",
   ".github",
   ".kilo",
   ".kilocode",
