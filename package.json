@@ -14,6 +14,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:built": "node tests/helpers/run-built-e2e.mjs",
     "test:e2e:live": "node tests/helpers/run-live-e2e.mjs",
+    "live:danmaku": "node tests/live/danmaku-live.mjs",
     "lint": "eslint .",
     "firefox:lint": "web-ext lint",
     "firefox:build": "node .firefox-package.mjs build",

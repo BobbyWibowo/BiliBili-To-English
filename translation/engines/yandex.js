@@ -51,6 +51,7 @@
       this.cooldownUntil = 0;
       this.reqCounter = 0;
       this.lastError = null;
+      this.reportsErrors = true;
     }
 
     getUcid() {
@@ -90,27 +91,15 @@
           credentials: init?.credentials || "omit",
         },
       };
-      try {
-        const bg = await runtimeMessage(payload);
-        if (!bg) throw new Error("empty background response");
-        return {
-          ok: !!bg.ok,
-          status: Number(bg.status || 0),
-          statusText: String(bg.statusText || ""),
-          text: String(bg.text || ""),
-          retryAfter: String(bg.retryAfter || ""),
-        };
-      } catch (_error) {
-        const response = await fetch(url, init);
-        const text = await response.text();
-        return {
-          ok: response.ok,
-          status: response.status,
-          statusText: response.statusText,
-          text,
-          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
-        };
-      }
+      const bg = await runtimeMessage(payload);
+      if (!bg) throw new Error("empty background response");
+      return {
+        ok: !!bg.ok,
+        status: Number(bg.status || 0),
+        statusText: String(bg.statusText || ""),
+        text: String(bg.text || ""),
+        retryAfter: String(bg.retryAfter || ""),
+      };
     }
 
     toYandexLang(lang) {
@@ -160,6 +149,11 @@
     }
 
     async translateGroup(texts, lang, retriedUcid, priority) {
+      if (Date.now() < this.cooldownUntil) {
+        throw Object.assign(new Error("Yandex unavailable (cooldown)"), {
+          reason: this.lastError || "cooldown",
+        });
+      }
       this.reqCounter += 1;
       const query = new URLSearchParams();
       query.set("ucid", this.getUcid());

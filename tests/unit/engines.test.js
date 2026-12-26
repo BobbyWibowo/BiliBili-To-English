@@ -747,4 +747,115 @@ describe("engine scheduling, batching, and rate-limit feedback", () => {
       ["1", "3"],
     ]);
   });
+
+  it("marks all built-in engines as authoritative for null results", () => {
+    const api = loadEngines(() => ({ ok: true, status: 200, text: "[]" }));
+    const names = [
+      "GoogleEngine",
+      "DeepLEngine",
+      "MicrosoftEngine",
+      "AzureEngine",
+      "BaiduEngine",
+      "YoudaoEngine",
+      "PapagoEngine",
+      "YandexEngine",
+    ];
+    for (const name of names) {
+      expect(new api[name]().reportsErrors, name).toBe(true);
+    }
+  });
+
+  it("does not fall back to direct fetch when background messaging fails", async () => {
+    const api = loadEngines(() => ({ ok: true, status: 200, text: "{}" }));
+    globalThis.chrome.runtime.sendMessage = (_message, callback) => {
+      globalThis.chrome.runtime.lastError = { message: "runtime down" };
+      callback(undefined);
+    };
+    const engine = new api.DeepLEngine();
+    await expect(engine.request("https://example.test/translate", {})).rejects.toThrow("runtime down");
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("rechecks Google cooldown inside the scheduled request task", async () => {
+    const api = loadEngines(() => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify([[["ok"]]]),
+    }));
+    const engine = new api.GoogleEngine();
+    engine.cooldownUntil = Date.now() + 1000;
+    engine.lastError = "rate-limited";
+    await expect(engine.requestScheduled("你好", "auto", "en", 0)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("scopes the DeepL quota cooldown to the rejected key", async () => {
+    const api = loadEngines((message) => {
+      const body = new URLSearchParams(message.payload.body);
+      const auth = String(message.payload.headers.Authorization || "");
+      if (auth.includes("bad:fx")) {
+        return {
+          ok: false,
+          status: 456,
+          text: JSON.stringify({ message: "Quota exceeded" }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: JSON.stringify({ translations: [{ text: `T:${body.getAll("text")[0]}` }] }),
+      };
+    });
+    const engine = new api.DeepLEngine();
+    await expect(
+      engine.translate(["一"], { deeplApiKey: "bad:fx", targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 456 });
+    const ok = await engine.translate(["二"], { deeplApiKey: "good:fx", targetLanguage: "en" });
+    expect(ok).toEqual(["T:二"]);
+    const callsBefore = requests.length;
+    await expect(
+      engine.translate(["三"], { deeplApiKey: "bad:fx", targetLanguage: "en" })
+    ).rejects.toMatchObject({ status: 456 });
+    expect(requests).toHaveLength(callsBefore);
+  });
+
+  it("rejects malformed Bing payloads without recursively splitting them", async () => {
+    let translateCalls = 0;
+    const api = loadEngines((message) => {
+      if (message.payload.url === "https://www.bing.com/translator") {
+        return {
+          ok: true,
+          status: 200,
+          text: 'IG:"ABC123" params_AbusePreventionHelper = [123,"token"] data-iid="translator.1"',
+        };
+      }
+      translateCalls += 1;
+      return { ok: true, status: 200, text: JSON.stringify([{}]) };
+    });
+    const engine = new api.MicrosoftEngine();
+    await expect(
+      engine.translateWithBingWeb(["一", "二"], { targetLanguage: "en", sourceLanguage: "zh" }, 0)
+    ).rejects.toMatchObject({ status: 502, reason: "malformed-response" });
+    expect(translateCalls).toBe(1);
+  });
+
+  it("applies Retry-After to Baidu HTTP rate-limit responses", async () => {
+    const engine = new (loadEngines(() => ({
+      ok: false,
+      status: 429,
+      retryAfter: "2",
+      text: "Too Many Requests",
+    })).BaiduEngine)();
+    const before = Date.now();
+    await expect(
+      engine.translate(["你好"], {
+        baiduAppid: "appid",
+        baiduSecret: "secret",
+        targetLanguage: "en",
+      })
+    ).rejects.toMatchObject({ status: 429, reason: "rate-limited" });
+    expect(engine.retryAfterUntil).toBeGreaterThanOrEqual(before + 1900);
+  });
 });

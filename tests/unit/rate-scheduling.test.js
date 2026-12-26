@@ -208,5 +208,61 @@ describe("Engine grouping helpers", () => {
       })
     ).rejects.toMatchObject({ status: 500 });
     expect(failedCalls).toEqual([[1, 2]]);
+
+    const partial = await ROOT.runGroupWithSizeSplit([1, 2], async (group) => {
+      if (group.length > 1) throw Object.assign(new Error("too large"), { status: 413 });
+      if (group[0] === 1) return [10];
+      throw Object.assign(new Error("server error"), { status: 500 });
+    });
+    expect(Array.from(partial)).toEqual([10, null]);
+    expect(partial.partialFailure).toBe(true);
+  });
+
+  it("preempts a sleeping lower-priority task when a higher-priority task arrives", async () => {
+    const ROOT = loadRoot();
+    const engine = {
+      baseIntervalMs: 70,
+      minIntervalMs: 70,
+      maxIntervalMs: 1000,
+      consecutiveFailures: 0,
+      baseMaxConcurrent: 4,
+      lastRequestAt: 0,
+    };
+    const started = [];
+    const first = ROOT.RateGovernor.schedule(engine, async () => {
+      started.push("first");
+    }, 0);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const low = ROOT.RateGovernor.schedule(engine, async () => {
+      started.push("low");
+    }, 0);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const high = ROOT.RateGovernor.schedule(engine, async () => {
+      started.push("high");
+    }, 100);
+    await Promise.all([first, low, high]);
+    expect(started.slice(0, 2)).toEqual(["first", "high"]);
+  });
+
+  it("recomputes Retry-After when it is extended during a sleeping pump", async () => {
+    const ROOT = loadRoot();
+    const engine = {
+      baseIntervalMs: 50,
+      minIntervalMs: 50,
+      maxIntervalMs: 1000,
+      consecutiveFailures: 0,
+      baseMaxConcurrent: 4,
+      lastRequestAt: 0,
+    };
+    await ROOT.RateGovernor.schedule(engine, async () => {}, 0);
+    let startedAt = 0;
+    const task = ROOT.RateGovernor.schedule(engine, async () => {
+      startedAt = Date.now();
+    }, 0);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const extendedAt = Date.now();
+    ROOT.RateGovernor.rateLimited(engine, 80);
+    await task;
+    expect(startedAt - extendedAt).toBeGreaterThanOrEqual(60);
   });
 });

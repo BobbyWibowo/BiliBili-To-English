@@ -628,4 +628,152 @@ describe("TranslationManager fallback caching", () => {
     entry.expiresAt = Date.now() - 1;
     expect(manager.lookupSessionCache(key)).toBeUndefined();
   });
+
+  it("resolves waiters and clears pending entries when batch postprocessing throws", async () => {
+    const { manager } = createHarness();
+    await manager.initialize();
+    manager.postprocessTranslationText = () => {
+      throw new Error("postprocess boom");
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = await Promise.race([
+        manager.translateMany(["测试处理异常"], { area: "page" }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("hung")), 500)),
+      ]);
+      expect(result[0].translation).toBeNull();
+      expect(manager.pending.size).toBe(0);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("isolates throwing onPartial callbacks from sibling results", async () => {
+    const { manager } = createHarness();
+    await manager.initialize();
+    const seen = [];
+    const result = await manager.translateMany(["甲", "乙"], {
+      area: "page",
+      onPartial() {
+        seen.push("called");
+        throw new Error("callback boom");
+      },
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(result.map((item) => item.translation)).toEqual(["G:甲", "G:乙"]);
+  });
+
+  it("ignores session, hot, and persistent cache reads and writes when caching is disabled", async () => {
+    const { manager, settings, backend } = createHarness({ enabledServices: ["google"] });
+    await manager.initialize();
+    settings.cache.enabled = false;
+    const result = await manager.translateMany(["测试缓存关闭"], { area: "page" });
+    expect(result[0].translation).toBe("G:测试缓存关闭");
+    await manager.flushPersist();
+    const cacheKey = manager.buildKey("google", "auto", "en", "测试缓存关闭");
+    expect(manager.sessionCache.has(cacheKey)).toBe(false);
+    expect(manager.memoryCache.has(cacheKey)).toBe(false);
+    expect(backend.entries.has(cacheKey)).toBe(false);
+    expect(manager.peekCached("测试缓存关闭", { area: "page" }).translation).toBeNull();
+    const gets = backend.messages.filter((message) => message?.type === "bte:cacheGet");
+    expect(gets).toHaveLength(0);
+  });
+
+  it("fences in-flight cache writes and waiters when caches are cleared", async () => {
+    let release;
+    let startedResolve;
+    const started = new Promise((resolve) => {
+      startedResolve = resolve;
+    });
+    const { manager, backend } = createHarness({
+      enabledServices: ["google"],
+      handlers: {
+        google: async (texts) => {
+          startedResolve();
+          return new Promise((resolve) => {
+            release = () => resolve(texts.map((text) => `G:${text}`));
+          });
+        },
+      },
+    });
+    await manager.initialize();
+    const pending = manager.translateMany(["测试清空"], { area: "page" });
+    await started;
+    await manager.clearAllCaches();
+    release();
+    const result = await pending;
+    expect(result[0].translation).toBeNull();
+    const cacheKey = manager.buildKey("google", "auto", "en", "测试清空");
+    expect(manager.sessionCache.has(cacheKey)).toBe(false);
+    expect(backend.entries.has(cacheKey)).toBe(false);
+  });
+
+  it("stores canonical untitled cache values and applies titleCase per caller", async () => {
+    const { manager, backend, state } = createHarness({
+      enabledServices: ["google"],
+      handlers: { google: (texts) => texts.map(() => "hello world") },
+    });
+    await manager.initialize();
+    const titled = await manager.translateMany(["测试标题"], { area: "page", titleCase: true });
+    expect(titled[0].translation).toBe("Hello World");
+    await manager.flushPersist();
+    const cacheKey = manager.buildKey("google", "auto", "en", "测试标题");
+    expect(backend.entries.get(cacheKey).value).toBe("Hello world");
+    const plain = await manager.translateMany(["测试标题"], { area: "page", titleCase: false });
+    expect(plain[0].translation).toBe("Hello world");
+    expect(state.googleCalls).toBe(1);
+    const titledAgain = await manager.translateMany(["测试标题"], { area: "page", titleCase: true });
+    expect(titledAgain[0].translation).toBe("Hello World");
+    expect(state.googleCalls).toBe(1);
+  });
+
+  it("includes titleCase, priority, and callback identity in queue and pending identity", async () => {
+    const { manager } = createHarness();
+    await manager.initialize();
+    const callbackA = () => {};
+    const callbackB = () => {};
+    const base = { titleCase: false, priority: 0, onPartial: callbackA };
+    expect(manager.buildQueueSignature(base)).not.toBe(
+      manager.buildQueueSignature({ ...base, titleCase: true })
+    );
+    expect(manager.buildQueueSignature(base)).not.toBe(
+      manager.buildQueueSignature({ ...base, priority: 2 })
+    );
+    expect(manager.buildQueueSignature(base)).not.toBe(
+      manager.buildQueueSignature({ ...base, onPartial: callbackB })
+    );
+    expect(manager.buildPendingKey("key", { titleCase: true })).not.toBe(
+      manager.buildPendingKey("key", { titleCase: false })
+    );
+  });
+
+  it("applies the known-output guard in peekCached consistently", async () => {
+    const { manager, state } = createHarness({ enabledServices: ["google"] });
+    await manager.initialize();
+    const first = await manager.translateMany(["测试已知输入"], { area: "page" });
+    expect(first[0].translation).toBe("G:测试已知输入");
+    const peek = manager.peekCached("G:测试已知输入", { area: "page" });
+    expect(peek.translation).toBeNull();
+    expect(peek.fromCache).toBe(false);
+    const skipped = await manager.translateMany(["G:测试已知输入"], { area: "page" });
+    expect(skipped[0].translation).toBeNull();
+    expect(state.googleCalls).toBe(1);
+    const allowed = await manager.translateMany(["G:测试已知输入"], {
+      area: "page",
+      skipKnownTranslated: false,
+    });
+    expect(allowed[0].translation).toBe("G:G:测试已知输入");
+  });
+
+  it("stops fallback probing when a reportsErrors engine completes with all nulls", async () => {
+    const { manager, state } = createHarness({
+      enabledServices: ["google", "microsoft"],
+      handlers: { google: () => [null] },
+    });
+    window.BTE.GoogleEngine.prototype.reportsErrors = true;
+    await manager.initialize();
+    const result = await manager.translateMany(["测试空结果"], { area: "page" });
+    expect(result[0].translation).toBeNull();
+    expect(state.microsoftCalls).toBe(0);
+  });
 });

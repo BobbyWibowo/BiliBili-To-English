@@ -1,10 +1,6 @@
 (function () {
   const ROOT = (window.BTE = window.BTE || {});
 
-  function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
-
   ROOT.isExtensionAlive = function isExtensionAlive() {
     try {
       return !!(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id);
@@ -32,6 +28,7 @@
       if (Number.isFinite(delay) && delay > 0) {
         engine.retryAfterUntil = Math.max(engine.retryAfterUntil || 0, Date.now() + delay);
       }
+      if (engine._pqWakeResolve) engine._pqWakeResolve();
     },
 
     success(engine) {
@@ -73,50 +70,95 @@
       return base;
     },
 
-    async _pump(engine) {
-      if (engine._pqPumping) return;
+    _waitForPump(engine, ms) {
+      return new Promise((resolve) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          if (engine._pqWakeResolve === wake) engine._pqWakeResolve = null;
+          resolve();
+        };
+        const wake = () => finish();
+        const timer = setTimeout(finish, ms);
+        engine._pqWakeResolve = wake;
+      });
+    },
+
+    _pump(engine) {
+      if (engine._pqPumping) {
+        engine._pqWake = true;
+        if (engine._pqWakeResolve) engine._pqWakeResolve();
+        return;
+      }
       engine._pqPumping = true;
-      try {
-        const queue = engine._pq;
-        while (queue && queue.length) {
-          let best = 0;
-          for (let i = 1; i < queue.length; i += 1) {
-            if (
-              queue[i].priority > queue[best].priority ||
-              (queue[i].priority === queue[best].priority && queue[i].seq < queue[best].seq)
-            ) {
-              best = i;
+      Promise.resolve()
+        .then(async () => {
+          const queue = engine._pq;
+          while (queue && queue.length) {
+            engine._pqWake = false;
+            let best = 0;
+            for (let i = 1; i < queue.length; i += 1) {
+              if (
+                queue[i].priority > queue[best].priority ||
+                (queue[i].priority === queue[best].priority && queue[i].seq < queue[best].seq)
+              ) {
+                best = i;
+              }
+            }
+            const capacity = this.maxConcurrent(engine);
+            const captionPriority = (ROOT.SchedulePriority && ROOT.SchedulePriority.CAPTION) || 100;
+            const limit =
+              queue[best].priority >= captionPriority ? capacity : Math.max(1, capacity - 1);
+            if ((engine._pqInFlight || 0) >= limit) break;
+
+            const now = Date.now();
+            const elapsed = now - (engine.lastRequestAt || 0);
+            let waitMs = Math.max(0, (engine.minIntervalMs || 0) - elapsed);
+            if (waitMs > 0) waitMs += this.jitter(engine) || 0;
+            const retryWait = (engine.retryAfterUntil || 0) - Date.now();
+            if (retryWait > waitMs) waitMs = retryWait;
+            if (waitMs > 0) {
+              await this._waitForPump(engine, Math.max(1, Math.ceil(waitMs)));
+              continue;
+            }
+
+            const item = queue.splice(best, 1)[0];
+            engine.lastRequestAt = Date.now();
+            engine._pqInFlight = (engine._pqInFlight || 0) + 1;
+            Promise.resolve()
+              .then(() => item.task())
+              .then(
+                (value) => {
+                  item.resolve(value);
+                  engine._pqInFlight -= 1;
+                  this._pump(engine);
+                },
+                (error) => {
+                  item.reject(error);
+                  engine._pqInFlight -= 1;
+                  this._pump(engine);
+                }
+              );
+          }
+        })
+        .catch((error) => {
+          while (engine._pq && engine._pq.length) {
+            const item = engine._pq.shift();
+            try {
+              item.reject(error);
+            } catch (_rejectError) {
             }
           }
-          const capacity = this.maxConcurrent(engine);
-          const captionPriority = (ROOT.SchedulePriority && ROOT.SchedulePriority.CAPTION) || 100;
-          const limit =
-            queue[best].priority >= captionPriority ? capacity : Math.max(1, capacity - 1);
-          if ((engine._pqInFlight || 0) >= limit) break;
-
-          const item = queue.splice(best, 1)[0];
-          const elapsed = Date.now() - (engine.lastRequestAt || 0);
-          let waitMs = Math.max(0, (engine.minIntervalMs || 0) - elapsed);
-          waitMs += this.jitter(engine) || 0;
-          const retryWait = (engine.retryAfterUntil || 0) - Date.now();
-          if (retryWait > waitMs) waitMs = retryWait;
-          if (waitMs > 0) await sleep(waitMs);
-          if (engine.retryAfterUntil && Date.now() >= engine.retryAfterUntil) {
-            engine.retryAfterUntil = 0;
+        })
+        .finally(() => {
+          engine._pqPumping = false;
+          if (engine._pqWake && engine._pq && engine._pq.length) {
+            engine._pqWake = false;
+            queueMicrotask(() => this._pump(engine));
           }
-          engine.lastRequestAt = Date.now();
-          engine._pqInFlight = (engine._pqInFlight || 0) + 1;
-          Promise.resolve()
-            .then(() => item.task())
-            .then(item.resolve, item.reject)
-            .then(() => {
-              engine._pqInFlight -= 1;
-              this._pump(engine);
-            });
-        }
-      } finally {
-        engine._pqPumping = false;
-      }
+        });
     },
   };
 
@@ -187,12 +229,23 @@
       } catch (error) {
         if (part.length > 1 && depth < maxDepth && ROOT.isBatchTooLargeError(error)) {
           const middle = Math.ceil(part.length / 2);
-          const left = await run(part.slice(0, middle), depth + 1);
-          const right = await run(part.slice(middle), depth + 1);
-          const combined = left.concat(right);
-          if ((left && left.partialFailure) || (right && right.partialFailure)) {
-            combined.partialFailure = true;
+          const leftSlice = part.slice(0, middle);
+          const rightSlice = part.slice(middle);
+          let left;
+          let right;
+          try {
+            left = { values: await run(leftSlice, depth + 1), failed: false, error: null };
+          } catch (leftError) {
+            left = { values: new Array(leftSlice.length).fill(null), failed: true, error: leftError };
           }
+          try {
+            right = { values: await run(rightSlice, depth + 1), failed: false, error: null };
+          } catch (rightError) {
+            right = { values: new Array(rightSlice.length).fill(null), failed: true, error: rightError };
+          }
+          if (left.failed && right.failed) throw left.error || right.error;
+          const combined = left.values.concat(right.values);
+          if (left.failed || right.failed) combined.partialFailure = true;
           return combined;
         }
         throw error;

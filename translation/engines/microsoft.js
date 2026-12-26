@@ -86,6 +86,7 @@
   class MicrosoftEngine {
     constructor() {
       this.name = "microsoft";
+      this.reportsErrors = true;
       this.maxItemsPerRequest = 20;
       this.maxCharsPerRequest = 4500;
       this.baseIntervalMs = 120;
@@ -210,7 +211,14 @@
             bingThrottled: true,
           });
         }
-        return payload?.[0]?.translations?.[0]?.text;
+        const translated = payload?.[0]?.translations?.[0]?.text;
+        if (typeof translated !== "string" || !translated.trim()) {
+          throw Object.assign(new Error("Bing returned a malformed translation"), {
+            status: 502,
+            reason: "malformed-response",
+          });
+        }
+        return translated;
       };
 
       const flat = texts.map((t) => String(t || "").replace(/\s*\n+\s*/g, " "));
@@ -343,29 +351,17 @@
         },
       };
 
-      try {
-        const bgResult = await runtimeMessage(payload);
-        if (!bgResult) {
-          throw new Error("empty background response");
-        }
-        return {
-          ok: !!bgResult.ok,
-          status: Number(bgResult.status || 0),
-          statusText: String(bgResult.statusText || ""),
-          text: String(bgResult.text || ""),
-          retryAfter: String(bgResult.retryAfter || ""),
-        };
-      } catch (_error) {
-        const response = await fetch(url, init);
-        const text = await response.text();
-        return {
-          ok: response.ok,
-          status: response.status,
-          statusText: response.statusText,
-          text,
-          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
-        };
+      const bgResult = await runtimeMessage(payload);
+      if (!bgResult) {
+        throw new Error("empty background response");
       }
+      return {
+        ok: !!bgResult.ok,
+        status: Number(bgResult.status || 0),
+        statusText: String(bgResult.statusText || ""),
+        text: String(bgResult.text || ""),
+        retryAfter: String(bgResult.retryAfter || ""),
+      };
     }
 
     async ensureToken(force, priority) {
@@ -525,7 +521,7 @@
         } catch (error) {
           bingError = error;
           if (probing) this.bingProbeInFlight = false;
-          if (!error?.bingThrottled) {
+          if (!error?.bingThrottled && error?.reason !== "malformed-response") {
             const status = Number(error?.status) || 0;
             if (status === 0 || status === 401 || status === 403 || status === 429 || status >= 500) {
               const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(error?.retryAfter) : 0;

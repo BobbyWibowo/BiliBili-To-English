@@ -44,6 +44,7 @@
       this.consecutiveFailures = 0;
       this.lastRequestAt = 0;
       this.lastError = null;
+      this.reportsErrors = true;
     }
 
     noteRateLimited(retryAfterMs) {
@@ -69,25 +70,14 @@
           credentials: init?.credentials || "omit",
         },
       };
-      try {
-        const bg = await runtimeMessage(payload);
-        if (!bg) throw new Error("empty background response");
-        return {
-          ok: !!bg.ok,
-          status: Number(bg.status || 0),
-          text: String(bg.text || ""),
-          retryAfter: String(bg.retryAfter || ""),
-        };
-      } catch (_error) {
-        const response = await fetch(url, init);
-        const text = await response.text();
-        return {
-          ok: response.ok,
-          status: response.status,
-          text,
-          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
-        };
-      }
+      const bg = await runtimeMessage(payload);
+      if (!bg) throw new Error("empty background response");
+      return {
+        ok: !!bg.ok,
+        status: Number(bg.status || 0),
+        text: String(bg.text || ""),
+        retryAfter: String(bg.retryAfter || ""),
+      };
     }
 
     toPapagoLang(lang) {

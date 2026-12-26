@@ -88,27 +88,15 @@
           credentials: init?.credentials || "omit",
         },
       };
-      try {
-        const bg = await runtimeMessage(payload);
-        if (!bg) throw new Error("empty background response");
-        return {
+      const bg = await runtimeMessage(payload);
+      if (!bg) throw new Error("empty background response");
+      return {
           ok: !!bg.ok,
           status: Number(bg.status || 0),
           statusText: String(bg.statusText || ""),
           text: String(bg.text || ""),
           retryAfter: String(bg.retryAfter || ""),
-        };
-      } catch (_error) {
-        const response = await fetch(url, init);
-        const text = await response.text();
-        return {
-          ok: response.ok,
-          status: response.status,
-          statusText: response.statusText,
-          text,
-          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
-        };
-      }
+      };
     }
 
     toAzureLang(lang, fallback) {

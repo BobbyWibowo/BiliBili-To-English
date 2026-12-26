@@ -121,6 +121,9 @@
       this.pendingPersistRequests = new Set();
       this.pending = new Map();
       this.pendingDeferreds = new Set();
+      this.cacheGeneration = 0;
+      this._optionCallbackIds = new WeakMap();
+      this._optionCallbackSeq = 0;
       this.knownOutputs = new Map();
       this.ready = false;
       this.changeUnsubscribe = null;
@@ -233,12 +236,21 @@
       }
     }
 
+    emitPartial(options, payload) {
+      if (typeof options?.onPartial !== "function") return;
+      try {
+        options.onPartial(payload);
+      } catch (_error) {
+      }
+    }
+
     async initialize() {
       if (this.ready) return;
       this.settings = await this.settingsManager.initialize();
       this.memoryCache.setLimit(Math.min(HOT_CACHE_LIMIT, this.settings.cache.maxEntries));
       this.changeUnsubscribe = this.settingsManager.onChange((nextSettings) => {
         const prevLanguage = this.settings && this.settings.targetLanguage;
+        const prevCacheEnabled = this.settings?.cache?.enabled;
         this.settings = nextSettings;
         if (this.properNouns) {
           this.properNouns.setEnabled(nextSettings.learn && nextSettings.learn.properNouns);
@@ -246,7 +258,13 @@
         }
         this.memoryCache.setLimit(Math.min(HOT_CACHE_LIMIT, nextSettings.cache.maxEntries));
         if (!nextSettings.cache.enabled) {
+          if (prevCacheEnabled !== false) this.cacheGeneration += 1;
           this.memoryCache.clear();
+          this.sessionCache.clear();
+          this.sessionBytes = 0;
+          this.pendingPromotion.clear();
+          this.pendingCachePuts.clear();
+          this.cachePutScheduled = false;
         }
         if (prevLanguage && prevLanguage !== nextSettings.targetLanguage) {
           this.dropCachesForOtherLanguages(nextSettings.targetLanguage);
@@ -297,6 +315,7 @@
     }
 
     destroy() {
+      this.cacheGeneration += 1;
       if (this.changeUnsubscribe) {
         this.changeUnsubscribe();
         this.changeUnsubscribe = null;
@@ -306,6 +325,7 @@
         this.singleQueueTimer = null;
       }
       this.settlePendingWork();
+      this.pending.clear();
       this.pendingCachePuts.clear();
       this.cachePutScheduled = false;
     }
@@ -696,6 +716,12 @@
       };
     }
 
+    applyCachedTitleCase(value, options) {
+      if (!value || value === NEGATIVE_CACHE_SENTINEL || !options?.titleCase) return value;
+      if (typeof this.shouldTitleCase === "function" && !this.shouldTitleCase(value)) return value;
+      return typeof this.toTitleCase === "function" ? this.toTitleCase(value) : value;
+    }
+
     buildKey(engine, sourceLanguage, targetLanguage, text) {
       if (ROOT.CacheStore && typeof ROOT.CacheStore.cacheKey === "function") {
         return ROOT.CacheStore.cacheKey(engine, sourceLanguage, targetLanguage, text);
@@ -892,6 +918,7 @@
     dropCachesForOtherLanguages(targetLanguage) {
       const lang = String(targetLanguage || "");
       if (!lang) return;
+      this.cacheGeneration += 1;
       const matches = (key) => this._keyTargetLanguage(key) === lang;
       for (const [key, entry] of this.sessionCache) {
         if (!matches(key)) {
@@ -900,12 +927,15 @@
         }
       }
       this.memoryCache.clear();
+      this.knownOutputs.clear();
+      this.pendingPromotion.clear();
       if (this.settings?.cache?.enabled) {
         void this.sendCacheMessage({ type: "bte:cacheDropLanguages", targetLanguage: lang });
       }
     }
 
     lookupSessionCache(key) {
+      if (!this.settings?.cache?.enabled) return undefined;
       const sessionEntry = this.sessionCache.get(key);
       if (sessionEntry === undefined) return undefined;
       const now = Date.now();
@@ -945,23 +975,32 @@
       return this.lookupMemoryCache(key);
     }
 
-    sendCacheMessage(payload) {
+    sendCacheMessage(payload, timeoutMs = 5000) {
       return new Promise((resolve) => {
+        let settled = false;
+        let timer = null;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          resolve(value);
+        };
+        timer = setTimeout(() => finish(null), timeoutMs);
         try {
           const runtime = globalThis.chrome && globalThis.chrome.runtime;
           if (!runtime || typeof runtime.sendMessage !== "function") {
-            resolve(null);
+            finish(null);
             return;
           }
           runtime.sendMessage(payload, (response) => {
             if (runtime.lastError) {
-              resolve(null);
+              finish(null);
               return;
             }
-            resolve(response || null);
+            finish(response || null);
           });
         } catch (_error) {
-          resolve(null);
+          finish(null);
         }
       });
     }
@@ -1091,6 +1130,9 @@
       if (value == null) {
         return;
       }
+      if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) {
+        return;
+      }
       const bytes = this._entryBytes(key, value);
       const priorSession = this.sessionCache.get(key);
       if (priorSession) {
@@ -1116,7 +1158,8 @@
         expiresAt: now + ttlMs,
         hits: 0,
       });
-      if (!this.settings || !this.settings.cache || !this.settings.cache.enabled) return;
+      const cacheEnabled = !!(this.settings && this.settings.cache && this.settings.cache.enabled);
+      if (!cacheEnabled) return;
       if (!isNegative) {
         const area = options && options.area;
         if (!this.isWorthPersisting(this._keyText(key), area)) {
@@ -1160,15 +1203,19 @@
     }
 
     invalidateGlossaryCaches() {
+      this.cacheGeneration += 1;
       this.sessionCache.clear();
       this.sessionBytes = 0;
       this.memoryCache.clear();
       this.knownOutputs.clear();
       this.failureBackoff.clear();
       this.pendingPromotion.clear();
+      this.pendingCachePuts.clear();
+      this.cachePutScheduled = false;
     }
 
     async clearAllCaches() {
+      this.cacheGeneration += 1;
       this.settlePendingWork();
       this.sessionCache.clear();
       this.sessionBytes = 0;
@@ -1340,6 +1387,21 @@
       return output;
     }
 
+    optionCallbackId(fn) {
+      if (typeof fn !== "function") return "";
+      let id = this._optionCallbackIds.get(fn);
+      if (!id) {
+        this._optionCallbackSeq += 1;
+        id = `cb${this._optionCallbackSeq}`;
+        this._optionCallbackIds.set(fn, id);
+      }
+      return id;
+    }
+
+    buildPendingKey(cacheKey, options) {
+      return `${cacheKey}\u0000${options?.titleCase ? "t" : "f"}`;
+    }
+
     buildQueueSignature(options) {
       const payload = {
         targetLanguage: options?.targetLanguage || "",
@@ -1349,6 +1411,11 @@
         engineOnly: !!options?.engineOnly,
         skipDictionary: !!options?.skipDictionary,
         skipKnownTranslated: options?.skipKnownTranslated !== false,
+        titleCase: !!options?.titleCase,
+        priority: Number(options?.priority) || 0,
+        cacheOnly: !!options?.cacheOnly,
+        skipCacheLookup: !!options?.skipCacheLookup,
+        onPartial: this.optionCallbackId(options?.onPartial),
       };
       return JSON.stringify(payload);
     }
@@ -1405,20 +1472,35 @@
       const chatSlang = this.getChatSlangLine(normalizedRaw, targetLanguage, options);
       if (chatSlang) return this.buildResult(chatSlang, "local", false);
       const glossaryHit = this.getGlossaryExact(normalizedRaw, targetLanguage, options);
-      if (glossaryHit) return this.buildResult(glossaryHit, "glossary", false);
+      if (glossaryHit) {
+        this.rememberKnownTranslated(glossaryHit, targetLanguage);
+        return this.buildResult(glossaryHit, "glossary", false);
+      }
       const prep = this.preprocessInputTextInfo(normalizedRaw, targetLanguage);
       const prepared = prep.text;
       if (!prepared) return this.buildResult(null, null, false);
       if (prep.glossaryApplied) {
         const completed = this.completedGlossaryResult(prepared, normalizedRaw, options);
-        if (completed) return this.buildResult(completed, "glossary", false);
+        if (completed) {
+          this.rememberKnownTranslated(completed, targetLanguage);
+          return this.buildResult(completed, "glossary", false);
+        }
       }
       const countOnly = this.localAnswer(normalizedRaw, options && options.targetLanguage, options && options.area);
       if (countOnly) return this.buildResult(countOnly, "local", false);
+      if (options?.skipKnownTranslated !== false && this.isKnownTranslated(normalizedRaw, targetLanguage)) {
+        return this.buildResult(null, null, false);
+      }
       const normalizedDict = this.getDictionaryAnswer(normalizedRaw, prepared, options);
-      if (normalizedDict) return this.buildResult(normalizedDict, "dict", false);
+      if (normalizedDict) {
+        this.rememberKnownTranslated(normalizedDict, targetLanguage);
+        return this.buildResult(normalizedDict, "dict", false);
+      }
       const name = this.officialName(normalizedRaw);
-      if (name) return this.buildResult(name, "names", false);
+      if (name) {
+        this.rememberKnownTranslated(name, targetLanguage);
+        return this.buildResult(name, "names", false);
+      }
       if (!this.ready || !this.settings) return this.buildResult(null, null, false);
       const sourceLanguage = (options && options.sourceLanguage) || "auto";
       const chain = this.resolveEngineChain(this.settings, options);
@@ -1433,7 +1515,9 @@
           continue;
         }
         if (cached !== undefined) {
-          return this.buildResult(cached, engineName, true);
+          const value = this.applyCachedTitleCase(cached, options);
+          if (value) this.rememberKnownTranslated(value, targetLanguage);
+          return this.buildResult(value, engineName, true);
         }
       }
       return this.buildResult(null, null, false);
@@ -1468,6 +1552,8 @@
       if (!settings.enabled) {
         return results;
       }
+      const cacheGeneration = this.cacheGeneration;
+      const isStaleGeneration = () => this.cacheGeneration !== cacheGeneration;
 
       const waits = [];
       const newItemsByKey = new Map();
@@ -1480,7 +1566,7 @@
         if (chatSlang) {
           results[index] = this.buildResult(chatSlang, "local", false);
           if (typeof options?.onPartial === "function") {
-            options.onPartial({ source: normalizedRaw, translation: chatSlang, engine: "local" });
+            this.emitPartial(options, { source: normalizedRaw, translation: chatSlang, engine: "local" });
           }
           continue;
         }
@@ -1489,7 +1575,7 @@
           results[index] = this.buildResult(glossaryHit, "glossary", false);
           this.rememberKnownTranslated(glossaryHit, targetLanguage);
           if (typeof options?.onPartial === "function") {
-            options.onPartial({ source: normalizedRaw, translation: glossaryHit, engine: "glossary" });
+            this.emitPartial(options, { source: normalizedRaw, translation: glossaryHit, engine: "glossary" });
           }
           continue;
         }
@@ -1502,7 +1588,7 @@
             results[index] = this.buildResult(completed, "glossary", false);
             this.rememberKnownTranslated(completed, targetLanguage);
             if (typeof options?.onPartial === "function") {
-              options.onPartial({ source: normalizedRaw, translation: completed, engine: "glossary" });
+              this.emitPartial(options, { source: normalizedRaw, translation: completed, engine: "glossary" });
             }
             continue;
           }
@@ -1511,7 +1597,7 @@
         if (countOnly) {
           results[index] = this.buildResult(countOnly, "local", false);
           if (typeof options?.onPartial === "function") {
-            options.onPartial({ source: normalizedRaw, translation: countOnly, engine: "local" });
+            this.emitPartial(options, { source: normalizedRaw, translation: countOnly, engine: "local" });
           }
           continue;
         }
@@ -1523,7 +1609,7 @@
           results[index] = this.buildResult(normalizedDict, "dict", false);
           this.rememberKnownTranslated(normalizedDict, targetLanguage);
           if (typeof options?.onPartial === "function") {
-            options.onPartial({
+            this.emitPartial(options, {
               source: normalizedRaw,
               translation: normalizedDict,
               engine: "dict",
@@ -1534,23 +1620,29 @@
         const name = this.officialName(normalizedRaw);
         if (name) {
           results[index] = this.buildResult(name, "names", false);
-          if (typeof options?.onPartial === "function") options.onPartial({ source: normalizedRaw, translation: name, engine: "names" });
+          this.rememberKnownTranslated(name, targetLanguage);
+          if (typeof options?.onPartial === "function") this.emitPartial(options, { source: normalizedRaw, translation: name, engine: "names" });
           continue;
         }
         if (!primaryEngine) continue;
         const primaryKey = this.buildKey(primaryEngine, sourceLanguage, targetLanguage, prepared);
+        if (options?.skipCacheLookup || settings.cache?.enabled === false) {
+          cacheCandidates.push({ index, normalizedRaw, prepared, primaryKey, skipCache: true });
+          continue;
+        }
         const syncPrimary = this.lookupCache(primaryKey);
         if (syncPrimary === NEGATIVE_CACHE_SENTINEL) {
           if (options?.cacheOnly) results[index] = this.buildResult(null, primaryEngine, true);
           continue;
         }
         if (syncPrimary !== undefined) {
-          results[index] = this.buildResult(syncPrimary, primaryEngine, true);
-          if (syncPrimary) this.rememberKnownTranslated(syncPrimary, targetLanguage);
-          if (syncPrimary && typeof options?.onPartial === "function") {
-            options.onPartial({
+          const value = this.applyCachedTitleCase(syncPrimary, options);
+          results[index] = this.buildResult(value, primaryEngine, true);
+          if (value) this.rememberKnownTranslated(value, targetLanguage);
+          if (value && typeof options?.onPartial === "function") {
+            this.emitPartial(options, {
               source: normalizedRaw,
-              translation: syncPrimary,
+              translation: value,
               engine: primaryEngine,
             });
           }
@@ -1562,16 +1654,21 @@
       if (cacheCandidates.length) {
         const requestedKeys = new Set();
         for (const candidate of cacheCandidates) {
+          if (candidate.skipCache) continue;
           for (const engineName of engineChain) {
             requestedKeys.add(
               this.buildKey(engineName, sourceLanguage, targetLanguage, candidate.prepared)
             );
           }
         }
-        const persistentHits = await this.fetchPersistentEntries(Array.from(requestedKeys));
+        const persistentHits = requestedKeys.size
+          ? await this.fetchPersistentEntries(Array.from(requestedKeys))
+          : new Map();
         for (const candidate of cacheCandidates) {
+          if (isStaleGeneration()) break;
           const { index, normalizedRaw, prepared, primaryKey } = candidate;
           let cacheHit = false;
+          if (!candidate.skipCache) {
           for (let chainIndex = 0; chainIndex < engineChain.length; chainIndex += 1) {
             const engineName = engineChain[chainIndex];
             const key =
@@ -1605,12 +1702,13 @@
               continue;
             }
             if (cached !== undefined) {
-              results[index] = this.buildResult(cached, engineName, true);
-              if (cached) this.rememberKnownTranslated(cached, targetLanguage);
-              if (cached && typeof options?.onPartial === "function") {
-                options.onPartial({
+              const value = this.applyCachedTitleCase(cached, options);
+              results[index] = this.buildResult(value, engineName, true);
+              if (value) this.rememberKnownTranslated(value, targetLanguage);
+              if (value && typeof options?.onPartial === "function") {
+                this.emitPartial(options, {
                   source: normalizedRaw,
-                  translation: cached,
+                  translation: value,
                   engine: engineName,
                 });
               }
@@ -1618,12 +1716,14 @@
               break;
             }
           }
+          }
           if (cacheHit) continue;
           if (this.isBackingOff(primaryKey)) continue;
-          if (this.pending.has(primaryKey)) {
+          const pendingKey = this.buildPendingKey(primaryKey, options);
+          if (this.pending.has(pendingKey)) {
             if (options?.cacheOnly) continue;
             waits.push(
-              this.pending.get(primaryKey).then((entry) => {
+              this.pending.get(pendingKey).then((entry) => {
                 const value = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
                 const engine = entry && entry.engine ? entry.engine : primaryEngine;
                 results[index] = this.buildResult(value, engine, false);
@@ -1632,18 +1732,23 @@
             );
             continue;
           }
-          if (!newItemsByKey.has(primaryKey)) {
-            newItemsByKey.set(primaryKey, {
+          if (!newItemsByKey.has(pendingKey)) {
+            newItemsByKey.set(pendingKey, {
               key: primaryKey,
+              pendingKey,
               text: prepared,
               source: normalizedRaw,
               indexes: [],
             });
           }
-          newItemsByKey.get(primaryKey).indexes.push(index);
+          newItemsByKey.get(pendingKey).indexes.push(index);
         }
       }
 
+      if (isStaleGeneration()) {
+        if (waits.length) await Promise.allSettled(waits);
+        return results;
+      }
       if (options?.cacheOnly) return results;
 
       if (!primaryEngine || newItemsByKey.size === 0) {
@@ -1659,11 +1764,11 @@
         const deferred = createDeferred();
         this.pendingDeferreds.add(deferred);
         const wrapped = deferred.promise.finally(() => {
-          this.pending.delete(item.key);
+          if (this.pending.get(item.pendingKey) === wrapped) this.pending.delete(item.pendingKey);
           this.pendingDeferreds.delete(deferred);
         });
-        this.pending.set(item.key, wrapped);
-        deferredByKey.set(item.key, deferred);
+        this.pending.set(item.pendingKey, wrapped);
+        deferredByKey.set(item.pendingKey, deferred);
         item.indexes.forEach((index) => {
           waits.push(
             wrapped.then((entry) => {
@@ -1682,8 +1787,20 @@
         sourceLanguage,
         priority: options?.priority,
       });
-      const batches = this.buildBatches(newItems, engine, batchOptions);
+      let batches;
+      try {
+        batches = this.buildBatches(newItems, engine, batchOptions);
+      } catch (error) {
+        newItems.forEach((item) => {
+          const deferred = deferredByKey.get(item.pendingKey);
+          if (deferred) deferred.resolve({ value: null, engine: primaryEngine });
+        });
+        if (waits.length) await Promise.allSettled(waits);
+        throw error;
+      }
       const tasks = batches.map((batch) => async () => {
+        const resolvedKeys = new Set();
+        try {
         const batchTexts = batch.map((item) => item.text);
         let translatedBatch = new Array(batch.length).fill(null);
         let usedEngineBatch = new Array(batch.length).fill(primaryEngine);
@@ -1777,36 +1894,75 @@
         }
         const shoutedBatch = this.batchShouted(translatedBatch, batch);
         batch.forEach((item, index) => {
-          let raw = tokenRetryFailed[index] ? null : translatedBatch[index];
-          if (shoutedBatch && typeof raw === "string") raw = this.repairShouting(item.text, raw, true);
-          const normalized = this.postprocessTranslationText(raw, item.text, options);
-          const usedEngine = usedEngineBatch[index] || primaryEngine;
-          if (normalized) {
-            const cacheKey =
-              usedEngine === primaryEngine
-                ? item.key
-                : this.buildKey(usedEngine, sourceLanguage, targetLanguage, item.text);
-            this.storeCache(cacheKey, normalized, undefined, { area: options && options.area });
-            this.failureBackoff.delete(item.key);
-          } else if (tokenRetryFailed[index]) {
-            this.noteFailure(item.key);
-          } else if (!batchThrew) {
-            this.storeNegativeCache(item.key);
-          } else {
-            this.noteFailure(item.key);
+          const pendingKey = item.pendingKey || item.key;
+          const deferred = deferredByKey.get(pendingKey);
+          try {
+            const usedEngine = usedEngineBatch[index] || primaryEngine;
+            if (isStaleGeneration()) {
+              if (deferred) {
+                resolvedKeys.add(pendingKey);
+                deferred.resolve({ value: null, engine: usedEngine });
+              }
+              return;
+            }
+            let raw = tokenRetryFailed[index] ? null : translatedBatch[index];
+            if (shoutedBatch && typeof raw === "string") raw = this.repairShouting(item.text, raw, true);
+            const normalized = this.postprocessTranslationText(raw, item.text, options);
+            if (normalized) {
+              let cacheValue = normalized;
+              if (options?.titleCase) {
+                const canonical = this.postprocessTranslationText(raw, item.text, {
+                  ...options,
+                  titleCase: false,
+                });
+                if (canonical !== null) cacheValue = canonical;
+              }
+              const cacheKey =
+                usedEngine === primaryEngine
+                  ? item.key
+                  : this.buildKey(usedEngine, sourceLanguage, targetLanguage, item.text);
+              this.storeCache(cacheKey, cacheValue, undefined, { area: options && options.area });
+              this.failureBackoff.delete(item.key);
+            } else if (tokenRetryFailed[index]) {
+              this.noteFailure(item.key);
+            } else if (!batchThrew) {
+              this.storeNegativeCache(item.key);
+            } else {
+              this.noteFailure(item.key);
+            }
+            if (normalized && typeof options?.onPartial === "function") {
+              this.emitPartial(options, {
+                source: item.source || item.text,
+                translation: normalized,
+                engine: usedEngine,
+              });
+            }
+            if (deferred) {
+              resolvedKeys.add(pendingKey);
+              deferred.resolve({
+                value: normalized,
+                engine: usedEngine,
+              });
+            }
+          } catch (error) {
+            console.warn("BTE batch item processing failed:", error);
+            if (deferred && !resolvedKeys.has(pendingKey)) {
+              resolvedKeys.add(pendingKey);
+              deferred.resolve({ value: null, engine: usedEngineBatch[index] || primaryEngine });
+            }
           }
-          if (normalized && typeof options?.onPartial === "function") {
-            options.onPartial({
-              source: item.source || item.text,
-              translation: normalized,
-              engine: usedEngine || primaryEngine,
-            });
-          }
-          deferredByKey.get(item.key).resolve({
-            value: normalized,
-            engine: usedEngine || primaryEngine,
-          });
         });
+        } catch (error) {
+          console.warn("BTE batch translation failed:", error);
+        } finally {
+          batch.forEach((item) => {
+            const pendingKey = item.pendingKey || item.key;
+            if (resolvedKeys.has(pendingKey)) return;
+            resolvedKeys.add(pendingKey);
+            const deferred = deferredByKey.get(pendingKey);
+            if (deferred) deferred.resolve({ value: null, engine: primaryEngine });
+          });
+        }
       });
       const concurrency = this.batchConcurrencyFor(primaryEngine, engine);
       await this.runWithConcurrency(tasks, concurrency);

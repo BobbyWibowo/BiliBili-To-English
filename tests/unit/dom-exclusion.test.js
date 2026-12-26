@@ -255,7 +255,7 @@ describe("DomTranslator exclude selectors", () => {
     expect(dom.iframeOverlayParents.size).toBe(0);
   });
 
-  it("prunes disconnected DOM state maps eagerly and on removals", () => {
+  it("prunes disconnected DOM state maps eagerly and on removals", async () => {
     const { dom } = createDom();
     const element = document.createElement("div");
     const textNode = document.createTextNode("胡桃");
@@ -270,6 +270,7 @@ describe("DomTranslator exclude selectors", () => {
     element.remove();
     time.remove();
     dom.handleMutations([{ type: "childList", target: document.body, addedNodes: [], removedNodes: [element, time] }]);
+    await new Promise((resolve) => setTimeout(resolve, 550));
     expect(dom.timestampState.has(time)).toBe(false);
     expect(dom.spacingNodes.has(element)).toBe(false);
     expect(dom.spacingParents.has(element)).toBe(false);

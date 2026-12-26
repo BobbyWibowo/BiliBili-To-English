@@ -63,6 +63,7 @@ test("serves persistent cache from background and clears it from popup", async (
   await expect(page.locator("#target")).toHaveText("Cached text");
   expect(engineRequests).toBe(0);
 
+  await popup.locator('[data-open="panelSettings"]').click();
   await popup.locator("#clearCacheBtn").click();
   await expect(popup.locator("#cacheCount")).toHaveText("0 / 80,000");
   const remainingKeys = await extension.serviceWorker.evaluate(async () => {

@@ -30,6 +30,8 @@
       this.lastRequestAt = 0;
       this.lastError = null;
       this.quotaCooldownUntil = 0;
+      this.quotaCooldownIdentity = "";
+      this.reportsErrors = true;
     }
 
     noteRateLimited(retryAfterMs) {
@@ -44,53 +46,53 @@
       return ROOT.RateGovernor.schedule(this, task, priority);
     }
 
+    quotaIdentity(endpoint, key) {
+      return `${endpoint}\u0000${key}`;
+    }
+
+    inQuotaCooldown(endpoint, key) {
+      return (
+        Date.now() < this.quotaCooldownUntil &&
+        this.quotaCooldownIdentity === this.quotaIdentity(endpoint, key)
+      );
+    }
+
+    quotaError() {
+      return Object.assign(new Error("DeepL quota exhausted"), {
+        status: 456,
+        reason: "quota-exceeded",
+      });
+    }
+
     async request(url, init) {
-      const alive = ROOT.isExtensionAlive ? ROOT.isExtensionAlive() : true;
-      if (alive && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+      const payload = {
+        type: "bte:bgFetch",
+        payload: {
+          url,
+          method: init?.method || "GET",
+          headers: init?.headers || {},
+          body: init?.body,
+          credentials: "omit",
+        },
+      };
+      const bg = await new Promise((resolve, reject) => {
         try {
-          const bg = await new Promise((resolve, reject) => {
-            try {
-              chrome.runtime.sendMessage(
-                {
-                  type: "bte:bgFetch",
-                  payload: {
-                    url,
-                    method: init?.method || "GET",
-                    headers: init?.headers || {},
-                    body: init?.body,
-                    credentials: "omit",
-                  },
-                },
-                (response) => {
-                  const err = chrome.runtime.lastError;
-                  if (err) { reject(new Error(err.message || "runtime error")); return; }
-                  resolve(response);
-                }
-              );
-            } catch (error) {
-              reject(error);
-            }
+          chrome.runtime.sendMessage(payload, (response) => {
+            const err = chrome.runtime.lastError;
+            if (err) { reject(new Error(err.message || "runtime error")); return; }
+            resolve(response);
           });
-          if (bg) {
-            return {
-              ok: !!bg.ok,
-              status: Number(bg.status || 0),
-              statusText: String(bg.statusText || ""),
-              text: String(bg.text || ""),
-              retryAfter: String(bg.retryAfter || ""),
-            };
-          }
-        } catch (_error) {
+        } catch (error) {
+          reject(error);
         }
-      }
-      const response = await fetch(url, init);
-      const text = await response.text();
+      });
+      if (!bg) throw new Error("empty background response");
       return {
-        ok: response.ok,
-        status: response.status,
-        statusText: response.statusText,
-        text,
-        retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
+        ok: !!bg.ok,
+        status: Number(bg.status || 0),
+        statusText: String(bg.statusText || ""),
+        text: String(bg.text || ""),
+        retryAfter: String(bg.retryAfter || ""),
       };
     }
 
@@ -150,12 +152,10 @@
         this.lastError = "missing-key";
         return new Array(texts.length).fill(null);
       }
-      if (Date.now() < this.quotaCooldownUntil) {
-        throw Object.assign(new Error("DeepL quota exhausted"), { status: 456, reason: "quota-exceeded" });
-      }
       this.lastError = null;
       const endpointMode = options?.endpointMode || "auto";
       const endpoint = this.resolveEndpoint(endpointMode, key);
+      if (this.inQuotaCooldown(endpoint, key)) throw this.quotaError();
       const targetLang = this.toDeepLLang(options?.targetLanguage || "en");
       // DeepL source languages never carry a region ("ZH", not "ZH-CN"), unlike some targets.
       const sourceLang = options?.sourceLanguage && options.sourceLanguage !== "auto"
@@ -164,7 +164,14 @@
       const priority = options?.priority;
       const groups = this.buildGroups(texts);
       const context = { endpoint, key, targetLang, sourceLang };
-      const runGroup = (group) => this.schedule(() => this.translateGroup(group, context), priority);
+      const runGroup = (group) =>
+        this.schedule(
+          () => {
+            if (this.inQuotaCooldown(endpoint, key)) throw this.quotaError();
+            return this.translateGroup(group, context);
+          },
+          priority
+        );
       return ROOT.runEngineGroups(
         groups,
         (group) => ROOT.runGroupWithSizeSplit(group, runGroup),
@@ -203,6 +210,7 @@
             this.noteRateLimited(retryAfterMs);
           } else if (status === 456) {
             this.quotaCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
+            this.quotaCooldownIdentity = this.quotaIdentity(context.endpoint, context.key);
           }
           if (!ROOT.isExtensionAlive || ROOT.isExtensionAlive()) {
             console.warn("BTE DeepL error:", message);

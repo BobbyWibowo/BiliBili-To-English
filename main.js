@@ -11,6 +11,14 @@
   let initialized = false;
   let lastUrl = location.href;
   let lastAppliedSignature = "";
+  let corePromise = null;
+  let settingsUnsubscribe = null;
+  let runtimeMessageListener = null;
+  let contextWatchTimer = null;
+  let initRetryTimer = null;
+  let lifecycleController = null;
+  let applySettingsChain = Promise.resolve();
+  let disposed = false;
   const instanceId = `${Date.now()}-${Math.random()}`;
 
   function isBilibiliHost(hostname) {
@@ -172,6 +180,19 @@
         this.hideTimer = setTimeout(() => this.render(), 600);
       }
     }
+
+    destroy() {
+      if (this.hideTimer) {
+        clearTimeout(this.hideTimer);
+        this.hideTimer = null;
+      }
+      if (this.el) {
+        this.el.remove();
+        this.el = null;
+      }
+      this.labelEl = null;
+      this.iconEl = null;
+    }
   }
 
   function applyLanguage(settings) {
@@ -192,8 +213,10 @@
     return { ...settings, glossaryRevision: revision };
   }
 
-  async function applySettings(settings) {
+  async function applySettingsNow(settings) {
+    if (disposed || !settings) return;
     const glossaryChanged = ROOT.Glossary ? await ROOT.Glossary.loadConfigured(settings) : false;
+    if (disposed) return;
     const effective = withGlossaryRevision(settings);
     const wasEnabled = lastEnabled;
     lastEnabled = !!effective.enabled;
@@ -216,9 +239,15 @@
     if (glossaryChanged && domTranslator?.running) domTranslator.queueFullRescan();
   }
 
+  function applySettings(settings) {
+    const next = applySettingsChain.catch(() => {}).then(() => applySettingsNow(settings));
+    applySettingsChain = next.catch(() => {});
+    return next;
+  }
+
   // Back from the background, offline or the back/forward cache: retry what failed and look again.
   function catchUp() {
-    if (!currentSettings?.enabled) return;
+    if (disposed || !currentSettings?.enabled) return;
     try { translationManager?.failureBackoff?.clear(); } catch (_error) {}
     try { domTranslator?.running && domTranslator.queueFullRescan(); } catch (_error) {}
     try { captionManager?.running && captionManager.prefetchCurrentVideo(false).catch(() => {}); } catch (_error) {}
@@ -233,7 +262,7 @@
   }
 
   function handleRouteChange() {
-    if (!currentSettings?.enabled) return;
+    if (disposed || !currentSettings?.enabled) return;
     if (location.href === lastUrl) return;
     lastUrl = location.href;
     const settings = withGlossaryRevision(settingsManager.getSettings());
@@ -254,39 +283,42 @@
   }
 
   function patchHistoryNavigate() {
-    if (history.pushState?.__bte_patched) return;
+    const patchVersion = 2;
+    if (history.pushState?.__bte_patched === patchVersion) return;
     const origPush = history.pushState;
     const origReplace = history.replaceState;
     history.pushState = function (...args) {
       const result = origPush.apply(this, args);
-      scheduleRouteChange();
+      window.dispatchEvent(new CustomEvent("bte:historychange"));
       return result;
     };
-    history.pushState.__bte_patched = true;
+    history.pushState.__bte_patched = patchVersion;
     history.replaceState = function (...args) {
       const result = origReplace.apply(this, args);
-      scheduleRouteChange();
+      window.dispatchEvent(new CustomEvent("bte:historychange"));
       return result;
     };
-    history.replaceState.__bte_patched = true;
-    window.addEventListener("popstate", scheduleRouteChange);
+    history.replaceState.__bte_patched = patchVersion;
   }
 
   function startRoutePolling() {
     patchHistoryNavigate();
+    const listenerOptions = lifecycleController ? { signal: lifecycleController.signal } : undefined;
     try {
       if (window.navigation && typeof window.navigation.addEventListener === "function") {
-        window.navigation.addEventListener("navigatesuccess", scheduleRouteChange);
+        window.navigation.addEventListener("navigatesuccess", scheduleRouteChange, listenerOptions);
       }
     } catch (_error) {
     }
+    window.addEventListener("bte:historychange", scheduleRouteChange, listenerOptions);
+    window.addEventListener("popstate", scheduleRouteChange, listenerOptions);
     if (routePoll) clearInterval(routePoll);
     routePoll = setInterval(handleRouteChange, 1000);
   }
 
   function registerRuntimeHandlers() {
-    if (!chrome?.runtime?.onMessage) return;
-    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (!chrome?.runtime?.onMessage || runtimeMessageListener) return;
+    const runtimeHandler = (msg, _sender, sendResponse) => {
       const respond = (payload) => {
         try {
           sendResponse(payload);
@@ -356,75 +388,145 @@
       }
 
       return false;
-    });
+    };
+    runtimeMessageListener = runtimeHandler;
+    chrome.runtime.onMessage.addListener(runtimeHandler);
   }
 
-  async function ensureCore() {
-    if (!settingsManager) {
-      ensureLanguageManagerFallback();
-      settingsManager = new ROOT.SettingsManager();
-      currentSettings = await settingsManager.initialize();
-      applyLanguage(currentSettings);
-    }
-    if (!translationManager) {
-      translationManager = new ROOT.TranslationManager(settingsManager);
-      await translationManager.initialize();
-    }
-    if (!captionManager) {
-      captionManager = new ROOT.CaptionManager(translationManager, settingsManager);
-      await captionManager.initialize();
-    }
+  function ensureCore() {
+    if (corePromise) return corePromise;
+    corePromise = (async () => {
+      if (!settingsManager) {
+        ensureLanguageManagerFallback();
+        const manager = new ROOT.SettingsManager();
+        const settings = await manager.initialize();
+        settingsManager = manager;
+        currentSettings = settings;
+        applyLanguage(currentSettings);
+      }
+      if (!translationManager) {
+        const manager = new ROOT.TranslationManager(settingsManager);
+        await manager.initialize();
+        translationManager = manager;
+      }
+      if (!captionManager) {
+        const manager = new ROOT.CaptionManager(translationManager, settingsManager);
+        await manager.initialize();
+        captionManager = manager;
+      }
+    })().catch((error) => {
+      corePromise = null;
+      throw error;
+    });
+    return corePromise;
   }
 
   async function primeCaptions() {
-    if (!shouldActivateHere()) return;
+    if (disposed || !shouldActivateHere()) return;
     try {
       await ensureCore();
-      if (!currentSettings?.enabled || !currentSettings?.areas?.captions) return;
-      captionManager.updateSettings(currentSettings);
+      if (disposed || !currentSettings?.enabled || !currentSettings?.areas?.captions) return;
+      captionManager?.updateSettings(currentSettings);
     } catch (_error) {
     }
   }
 
+  function disposeInstance(options = {}) {
+    if (disposed) return;
+    disposed = true;
+    const restore = options.restore !== false;
+    if (initRetryTimer) clearTimeout(initRetryTimer);
+    initRetryTimer = null;
+    if (routeChangeDebounceTimer) clearTimeout(routeChangeDebounceTimer);
+    routeChangeDebounceTimer = null;
+    if (routePoll) clearInterval(routePoll);
+    routePoll = null;
+    if (contextWatchTimer) clearInterval(contextWatchTimer);
+    contextWatchTimer = null;
+    if (settingsUnsubscribe) {
+      try { settingsUnsubscribe(); } catch (_error) {}
+      settingsUnsubscribe = null;
+    }
+    if (runtimeMessageListener && chrome?.runtime?.onMessage?.removeListener) {
+      try { chrome.runtime.onMessage.removeListener(runtimeMessageListener); } catch (_error) {}
+    }
+    runtimeMessageListener = null;
+    if (lifecycleController) {
+      try { lifecycleController.abort(); } catch (_error) {}
+      lifecycleController = null;
+    }
+    try { domTranslator?.stop({ restore }); } catch (_error) {}
+    try { captionManager?.stop({ restore }); } catch (_error) {}
+    domTranslator = null;
+    captionManager = null;
+    try { statusIndicator?.destroy?.(); } catch (_error) {}
+    statusIndicator = null;
+    if (translationManager) {
+      try { void translationManager.flushPersist?.(); } catch (_error) {}
+      try { translationManager.destroy(); } catch (_error) {}
+      translationManager = null;
+    }
+    corePromise = null;
+  }
+
   async function initialize() {
-    if (initialized) return;
+    if (initialized || disposed) return;
     initialized = true;
     if (!shouldActivateHere()) {
       return;
     }
     try { window.dispatchEvent(new CustomEvent("bte:takeover", { detail: instanceId })); } catch (_error) {}
-    await ensureCore();
+    try {
+      await ensureCore();
+    } catch (error) {
+      console.warn("BTE initialization failed, retrying:", error);
+      initialized = false;
+      corePromise = null;
+      if (!disposed) {
+        if (initRetryTimer) clearTimeout(initRetryTimer);
+        initRetryTimer = setTimeout(() => {
+          initRetryTimer = null;
+          initialize();
+        }, 1500);
+      }
+      return;
+    }
+    if (disposed) return;
+    lifecycleController = new AbortController();
+    const listenerOptions = { signal: lifecycleController.signal };
 
     if (window.top === window.self) {
       statusIndicator = new StatusIndicator();
-      translationManager.setStatusListener((status) => statusIndicator.update(status));
+      translationManager.setStatusListener((status) => statusIndicator?.update(status));
       statusIndicator.setOffline(typeof navigator !== "undefined" && navigator.onLine === false);
-      window.addEventListener("offline", () => statusIndicator.setOffline(true));
+      window.addEventListener("offline", () => statusIndicator?.setOffline(true), listenerOptions);
       window.addEventListener("online", () => {
-        statusIndicator.setOffline(false);
+        statusIndicator?.setOffline(false);
         catchUp();
-      });
+      }, listenerOptions);
     }
 
     domTranslator = new ROOT.DomTranslator(translationManager, settingsManager);
     await domTranslator.initialize();
+    if (disposed) return;
 
-    settingsManager.onChange((next) => {
+    settingsUnsubscribe = settingsManager.onChange((next) => {
       applySettings(next).catch((error) => console.warn("BTE applySettings failed:", error));
     });
 
     await applySettings(currentSettings);
+    if (disposed) return;
     registerRuntimeHandlers();
     startRoutePolling();
     startContextWatch();
     window.addEventListener("pagehide", () => {
       ROOT.pageUnloading = true;
       try { translationManager?.flushPersist?.(); } catch (_error) {}
-    });
+    }, listenerOptions);
     window.addEventListener("pageshow", (event) => {
       ROOT.pageUnloading = false;
       if (event.persisted) catchUp();
-    });
+    }, listenerOptions);
     let hiddenAt = 0;
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") {
@@ -433,18 +535,18 @@
       } else if (hiddenAt && Date.now() - hiddenAt > 30000) {
         catchUp();
       }
-    });
+    }, listenerOptions);
     // A newer copy of the extension (after an update) takes over this page.
     window.addEventListener("bte:takeover", (event) => {
       if (event.detail === instanceId) return;
-      try { domTranslator?.stop({ restore: true }); } catch (_error) {}
-      try { captionManager?.stop({ restore: true }); } catch (_error) {}
-      if (routePoll) clearInterval(routePoll);
-    });
+      disposeInstance({ restore: true });
+    }, listenerOptions);
   }
 
   function startContextWatch() {
-    const contextWatch = setInterval(() => {
+    if (contextWatchTimer) clearInterval(contextWatchTimer);
+    contextWatchTimer = setInterval(() => {
+      if (disposed) return;
       let alive = true;
       try {
         alive = !!(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id);
@@ -452,10 +554,9 @@
         alive = false;
       }
       if (alive) return;
-      clearInterval(contextWatch);
-      if (routePoll) clearInterval(routePoll);
-      try { domTranslator?.stop({ restore: false }); } catch (_error) {}
-      try { captionManager?.stop({ restore: false }); } catch (_error) {}
+      if (contextWatchTimer) clearInterval(contextWatchTimer);
+      contextWatchTimer = null;
+      disposeInstance({ restore: false });
     }, 4000);
   }
 

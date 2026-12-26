@@ -36,11 +36,9 @@
     danmaku: [
       ".bpx-player-dm-wrap",
       ".bpx-player-row-dm-wrap",
-      ".bpx-player-dm-root",
       ".bpx-player-dm-text",
       ".bili-player-danmaku",
       ".danmaku-item",
-      "[class*='danmaku']",
     ],
     captions: [
       ".bpx-player-subtitle-wrap",
@@ -104,6 +102,7 @@
   const TRENDING_ANCHOR_SELECTOR = ".bili-dyn-search-trendings .trending-list .trending";
   const DANMAKU_MAX_WAIT_MS = 30000;
   const DANMAKU_MAX_BATCH = 60;
+  const DANMAKU_PREFLIGHT_TIMEOUT_MS = 1500;
   const STRICT_ALLOWED_TAGS = new Set(["SPAN", "P", "A", "BUTTON", "LABEL", "H1", "H2", "H3", "LI", "DT", "DD"]);
   const INLINE_WRAP_TAGS = new Set(["SPAN", "A", "B", "I", "EM", "STRONG", "MARK", "FONT", "SMALL", "SUB", "SUP", "U", "BDI", "LABEL"]);
 
@@ -216,6 +215,10 @@
       this.titleOriginal = "";
       this.titleInjected = "";
       this.translationRevision = 0;
+      this.translationGeneration = 0;
+      this.pruneScheduled = false;
+      this._danmakuVisibilityMemo = null;
+      this._visibilityHandler = null;
       this.excludeSelectors = [];
       this.excludeCombinedSelector = "";
       this.excludeHostSelectors = [];
@@ -240,6 +243,7 @@
     }
 
     updateSettings(nextSettings) {
+      const prevSettings = this.settings;
       const prevLanguage = this.settings && this.settings.targetLanguage;
       const glossarySignature = (settings) =>
         settings?.learn?.glossary === true
@@ -263,8 +267,13 @@
       this.beginCreatorLayoutGate();
       const languageChanged = !!(prevLanguage && prevLanguage !== this.settings.targetLanguage);
       const glossaryChanged = prevGlossary !== glossarySignature(this.settings);
-      if (languageChanged || glossaryChanged || excludeChanged) {
+      const danmakuChanged =
+        prevSettings?.areas?.danmaku !== nextSettings?.areas?.danmaku ||
+        (prevSettings?.bilingual?.danmaku || "off") !== (nextSettings?.bilingual?.danmaku || "off");
+      if (languageChanged || glossaryChanged || excludeChanged || danmakuChanged) {
         this.translationRevision += 1;
+        this.translationGeneration += 1;
+        this.cancelDanmakuWork();
         if (excludeChanged) {
           this.restoreExcludedElements();
           this.hideHoverTip();
@@ -580,6 +589,7 @@
           this.attrJobs.push({
             element, attr, area, source, language, titleCase, priority,
             requestId: bucket.requestIds[attr],
+            generation: this.translationGeneration,
           });
         });
       });
@@ -722,6 +732,15 @@
       this.startRescanPoll();
       this.observePageTitle();
       this.translatePageTitle();
+      if (!this._visibilityHandler) {
+        this._visibilityHandler = () => {
+          if (!this.running || document.hidden) return;
+          this.rescanIdle = 0;
+          this.queueFullRescan();
+          this.pumpDanmaku();
+        };
+        document.addEventListener("visibilitychange", this._visibilityHandler);
+      }
     }
 
     setupLazyObserver() {
@@ -914,6 +933,14 @@
     stop(options) {
       const restore = !!options?.restore;
       this.running = false;
+      this.translationGeneration += 1;
+      this.cancelDanmakuWork();
+      this.danmakuBusy = false;
+      this._danmakuVisibilityMemo = null;
+      if (this._visibilityHandler) {
+        document.removeEventListener("visibilitychange", this._visibilityHandler);
+        this._visibilityHandler = null;
+      }
       this.observers.forEach((observer) => observer.disconnect());
       this.observers.clear();
       this.observedRoots = new WeakSet();
@@ -988,10 +1015,14 @@
       });
       this.timestampState.clear();
       this.textState.forEach((state, node) => {
-        if (!node || !node.isConnected) return;
-        if (state.extraNode && state.extraNode.isConnected) {
-          state.extraNode.remove();
+        if (state.extraNode) {
+          try {
+            state.extraNode.remove();
+          } catch (_error) {
+          }
+          state.extraNode = null;
         }
+        if (!node || !node.isConnected) return;
         if (typeof state.original === "string") {
           node.nodeValue = state.original;
         }
@@ -1184,7 +1215,7 @@
       mutations.forEach((mutation) => {
         if (mutation.type === "childList") {
           if (mutation.removedNodes && mutation.removedNodes.length) {
-            this.pruneStateMaps();
+            this.schedulePrune();
           }
           mutation.addedNodes.forEach((node) => {
             if (this.isCreatorRoute() && this.creatorLayoutReady && this.isMicroRootCandidate(node)) {
@@ -1440,6 +1471,7 @@
         const attrLimit = Math.min(this.maxNodesPerFlush, attrTargets.length);
         this.walkTraits = new Map();
         this.excludeMemo = new WeakMap();
+        this._danmakuVisibilityMemo = new Map();
         for (let i = 0; i < limit; i += 1) {
           this.processNode(nodes[i]);
         }
@@ -1488,9 +1520,25 @@
         });
     }
 
+    schedulePrune() {
+      if (this.pruneScheduled) return;
+      this.pruneScheduled = true;
+      setTimeout(() => {
+        this.pruneScheduled = false;
+        if (this.running) this.pruneStateMaps();
+      }, 500);
+    }
+
     pruneStateMaps() {
-      this.textState.forEach((_state, node) => {
+      this.textState.forEach((state, node) => {
         if (!node || !node.isConnected) {
+          if (state && state.extraNode) {
+            try {
+              state.extraNode.remove();
+            } catch (_error) {
+            }
+            state.extraNode = null;
+          }
           this.textState.delete(node);
         }
       });
@@ -1674,6 +1722,26 @@
       }
     }
 
+    isDanmakuAreaVisible(element) {
+      if (document.hidden) return false;
+      const root =
+        element?.closest?.(
+          ".bpx-player-dm-wrap, .bpx-player-row-dm-wrap, .bpx-player-dm-text, .bili-player-danmaku, .danmaku-item, .bpx-player-container, .bpx-player-video-wrap"
+        ) || element;
+      if (!root || typeof root.getBoundingClientRect !== "function") return true;
+      const memo = this._danmakuVisibilityMemo;
+      if (memo && memo.has(root)) return memo.get(root);
+      const rect = root.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      let visible = true;
+      if (vh > 0 && vw > 0 && (rect.width > 0 || rect.height > 0)) {
+        visible = rect.bottom >= 0 && rect.top <= vh && rect.right >= 0 && rect.left <= vw;
+      }
+      if (memo) memo.set(root, visible);
+      return visible;
+    }
+
     isTimeContainer(element) {
       if (!element || !element.closest) return false;
       return this.elementTraits(element).time;
@@ -1805,6 +1873,11 @@
       const area = this.detectArea(node.parentElement);
       const force = !!(options && options.force);
       if ((!force && !this.isAreaEnabled(area)) || area === "captions") return;
+      if (area === "danmaku" && !this.isDanmakuAreaVisible(node.parentElement)) {
+        const pendingState = this.textState.get(node);
+        if (pendingState) pendingState.inflightSig = "";
+        return;
+      }
       const mode = modeFromSettings(this.settings, area);
       const titleCase = this.isLikelyTagElement(node.parentElement);
       const state = this.ensureTextState(node);
@@ -1908,6 +1981,7 @@
         titleCase,
         priority,
         requestId: state.requestId,
+        generation: this.translationGeneration,
       });
     }
 
@@ -2351,11 +2425,19 @@
       return bySource;
     }
 
+    applyJobResult(job, translated, final) {
+      if (!job) return;
+      if (job.node) this.applyTextResult(job, translated, final);
+      else this.applyAttrResult(job, translated, final);
+    }
+
     applyTextResult(job, translated, final) {
       if (!this.running) return;
-      if (job.node?.parentElement && this.isExcludedElement(job.node.parentElement)) return;
+      if (!job.node || !job.node.isConnected) return;
+      if (job.generation !== undefined && job.generation !== this.translationGeneration) return;
       const state = this.textState.get(job.node);
       if (!state || state.requestId !== job.requestId) return;
+      if (job.node.parentElement && this.isExcludedElement(job.node.parentElement)) return;
       state.inflightSig = "";
       // Players reuse elements (danmaku especially); never put an old line's translation on new text.
       const live = job.node.nodeValue || "";
@@ -2381,6 +2463,7 @@
 
     applyAttrResult(job, translated, final) {
       if (!this.running) return;
+      if (job.generation !== undefined && job.generation !== this.translationGeneration) return;
       if (this.isExcludedElement(job.element)) return;
       const bucket = this.attrState.get(job.element);
       if (!bucket || bucket.requestIds[job.attr] !== job.requestId) return;
@@ -2439,8 +2522,7 @@
 
     async runJobs(jobs) {
       if (!jobs.length) return;
-      const apply = (job, translated, final) =>
-        job.node ? this.applyTextResult(job, translated, final) : this.applyAttrResult(job, translated, final);
+      const apply = (job, translated, final) => this.applyJobResult(job, translated, final);
 
       const groups = this.splitAttributeOverflow(this.groupJobsByAreaLanguage(jobs));
       const runGroup = async (group) => {
@@ -2459,6 +2541,7 @@
           targetLanguage: group.language,
           area: group.area,
           titleCase: group.titleCase,
+          skipCacheLookup: group.jobs.length > 0 && group.jobs.every((job) => job.cachePreflighted === true),
         }, ({ source, translation }) => {
           if (translation) (jobsBySource.get(normalizeSource(source)) || []).forEach((job) => apply(job, translation, false));
         });
@@ -2489,24 +2572,47 @@
       }
     }
 
+    cancelDanmakuWork() {
+      if (this.danmakuJobs && this.danmakuJobs.length) {
+        this.danmakuJobs.splice(0).forEach((job) => this.releaseJob(job));
+      }
+      this.danmakuBusy = false;
+    }
+
     queueDanmakuJobs(jobs) {
       const now = Date.now();
+      const generation = this.translationGeneration;
       jobs.forEach((job) => {
         job.queuedAt = now;
+        job.preflightTimedOut = false;
+        job.preflightResolved = false;
+        job.cachePreflighted = false;
       });
+      let timedOut = false;
+      const timeoutId = setTimeout(() => {
+        if (generation !== this.translationGeneration) return;
+        timedOut = true;
+        jobs.forEach((job) => {
+          job.preflightTimedOut = true;
+        });
+        const remaining = jobs.filter((job) => !job.preflightResolved);
+        this.enqueueDanmakuJobs(remaining);
+      }, DANMAKU_PREFLIGHT_TIMEOUT_MS);
       this.preflightDanmakuCache(jobs)
         .then((remaining) => {
-          if (!remaining.length) return;
-          const queuedAt = Date.now();
+          clearTimeout(timeoutId);
+          if (timedOut || generation !== this.translationGeneration) return;
           remaining.forEach((job) => {
-            job.queuedAt = queuedAt;
+            job.preflightResolved = true;
+            job.cachePreflighted = true;
           });
           this.enqueueDanmakuJobs(remaining);
         })
         .catch(() => {
-          const queuedAt = Date.now();
+          clearTimeout(timeoutId);
+          if (timedOut || generation !== this.translationGeneration) return;
           jobs.forEach((job) => {
-            job.queuedAt = queuedAt;
+            job.preflightResolved = true;
           });
           this.enqueueDanmakuJobs(jobs);
         });
@@ -2530,6 +2636,7 @@
       });
       const remaining = [];
       for (const group of groups.values()) {
+        if (group.jobs.every((job) => job.preflightTimedOut)) continue;
         let results = null;
         try {
           results = await manager.translateMany(
@@ -2545,9 +2652,15 @@
           results = null;
         }
         group.jobs.forEach((job, index) => {
+          if (job.preflightTimedOut) return;
+          if (job.generation !== undefined && job.generation !== this.translationGeneration) {
+            this.releaseJob(job);
+            return;
+          }
           const result = Array.isArray(results) ? results[index] : null;
           if (result && (result.translation || result.fromCache)) {
-            this.applyTextResult(job, result.translation || null, true);
+            job.preflightResolved = true;
+            this.applyJobResult(job, result.translation || null, true);
             this.releaseJob(job);
             return;
           }
@@ -2559,18 +2672,29 @@
 
     enqueueDanmakuJobs(jobs) {
       if (!jobs.length) return;
+      const valid = [];
+      jobs.forEach((job) => {
+        if (job.generation !== undefined && job.generation !== this.translationGeneration) {
+          this.releaseJob(job);
+          return;
+        }
+        valid.push(job);
+      });
+      if (!valid.length) return;
       if (!this.canRun()) {
-        jobs.forEach((job) => this.releaseJob(job));
+        valid.forEach((job) => this.releaseJob(job));
         return;
       }
-      this.danmakuJobs.push(...jobs);
+      this.danmakuJobs.push(...valid);
       this.pumpDanmaku();
     }
 
     pumpDanmaku() {
       if (this.danmakuBusy || !this.danmakuJobs.length) return;
-      if (!this.canRun()) {
-        this.danmakuJobs.splice(0).forEach((job) => this.releaseJob(job));
+      if (!this.canRun() || document.hidden) {
+        if (!this.canRun()) {
+          this.danmakuJobs.splice(0).forEach((job) => this.releaseJob(job));
+        }
         return;
       }
       const now = Date.now();
@@ -2578,19 +2702,21 @@
       const live = [];
       queued.forEach((job) => {
         const connected = !!(job.node || job.element)?.isConnected;
-        if (connected && now - job.queuedAt <= DANMAKU_MAX_WAIT_MS) live.push(job);
+        const currentGeneration =
+          job.generation === undefined || job.generation === this.translationGeneration;
+        if (connected && currentGeneration && now - job.queuedAt <= DANMAKU_MAX_WAIT_MS) live.push(job);
         else this.releaseJob(job);
       });
       if (!live.length) return;
-      // Prefer the newest lines for the current screen, but keep overflow instead of
-      // dropping it so earlier valid lines are translated on the next pump.
-      const batch = live.slice(-DANMAKU_MAX_BATCH);
-      const overflow = live.slice(0, -DANMAKU_MAX_BATCH);
+      const batch = live.slice(0, DANMAKU_MAX_BATCH);
+      const overflow = live.slice(DANMAKU_MAX_BATCH);
       if (overflow.length) this.danmakuJobs = overflow.concat(this.danmakuJobs);
+      const runGeneration = this.translationGeneration;
       this.danmakuBusy = true;
       this.runJobs(batch)
         .catch((error) => console.warn("BTE danmaku translation failed:", error))
         .finally(() => {
+          if (runGeneration !== this.translationGeneration) return;
           this.danmakuBusy = false;
           this.pumpDanmaku();
         });

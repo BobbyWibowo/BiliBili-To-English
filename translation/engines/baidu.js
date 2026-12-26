@@ -130,6 +130,7 @@
       this.retryAfterUntil = 0;
       this.lastRequestAt = 0;
       this.lastError = null;
+      this.reportsErrors = true;
     }
 
     applyProfile(plan) {
@@ -171,25 +172,14 @@
           credentials: init?.credentials || "omit",
         },
       };
-      try {
-        const bg = await runtimeMessage(payload);
-        if (!bg) throw new Error("empty background response");
-        return {
-          ok: !!bg.ok,
-          status: Number(bg.status || 0),
-          text: String(bg.text || ""),
-          retryAfter: String(bg.retryAfter || ""),
-        };
-      } catch (_error) {
-        const response = await fetch(url, init);
-        const text = await response.text();
-        return {
-          ok: response.ok,
-          status: response.status,
-          text,
-          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
-        };
-      }
+      const bg = await runtimeMessage(payload);
+      if (!bg) throw new Error("empty background response");
+      return {
+        ok: !!bg.ok,
+        status: Number(bg.status || 0),
+        text: String(bg.text || ""),
+        retryAfter: String(bg.retryAfter || ""),
+      };
     }
 
     toBaiduLang(lang) {
@@ -268,8 +258,19 @@
           this.noteRateLimited(retryAfterMs);
         }
         throw Object.assign(new Error(`Baidu error ${code} ${data.error_msg || ""}`), {
-          status: code === "54003" ? 429 : undefined,
+          status: res.status === 429 || code === "54003" ? 429 : undefined,
           reason: code === "54004" ? "quota-exceeded" : code === "54003" || code === "54005" ? "rate-limited" : undefined,
+        });
+      }
+      if (!res.ok) {
+        const status = Number(res.status) || 0;
+        const retryAfterMs = ROOT.parseRetryAfterMs ? ROOT.parseRetryAfterMs(res.retryAfter) : 0;
+        this.lastError = `http-${status}`;
+        if (status === 429 || status >= 500) this.noteRateLimited(retryAfterMs);
+        throw Object.assign(new Error(`Baidu request failed (${status})`), {
+          status: status || undefined,
+          reason: status === 429 ? "rate-limited" : status >= 500 ? "unavailable" : "http-error",
+          retryAfter: res.retryAfter || "",
         });
       }
       const results = Array.isArray(data?.trans_result) ? data.trans_result : [];
@@ -286,7 +287,10 @@
           const dst = typeof results[i]?.dst === "string" ? results[i].dst.trim() : "";
           return dst && dst !== input ? dst : null;
         });
-        if (malformed) output.partialFailure = true;
+        if (malformed) {
+          this.lastError = "malformed-response";
+          output.partialFailure = true;
+        }
         return output;
       }
       const bySrc = new Map();
@@ -301,7 +305,10 @@
         const dst = bySrc.get(input);
         return dst && dst !== input ? dst : null;
       });
-      if (unresolved) output.partialFailure = true;
+      if (unresolved) {
+        this.lastError = "malformed-response";
+        output.partialFailure = true;
+      }
       return output;
     }
   }

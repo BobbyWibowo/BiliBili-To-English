@@ -2,7 +2,6 @@
   const ROOT = (window.BTE = window.BTE || {});
 
   const ENDPOINT = "https://translate.googleapis.com/translate_a/single";
-  const REQUEST_TIMEOUT_MS = 15000;
   // Google's front end rejects long GET URLs (400/413/414). CJK text URL-encodes to 9 bytes per
   // character, so budgets are counted in encoded bytes, not characters.
   // Long GET URLs are rejected; CJK text URL-encodes to 9 bytes per character.
@@ -114,7 +113,12 @@
 
     async requestScheduled(text, sourceLanguage, targetLanguage, priority) {
       return this.schedule(
-        () => this.requestTranslation(text, sourceLanguage, targetLanguage),
+        () => {
+          if (this.inCooldown()) {
+            throw googleError("Google Translate is rate limited (cooldown)", 429, this.lastError || "rate-limited");
+          }
+          return this.requestTranslation(text, sourceLanguage, targetLanguage);
+        },
         priority
       );
     }
@@ -152,19 +156,32 @@
       // half in turn. Sequential with the engine's pacing — the old path fired six parallel
       // single-line requests outside the scheduler, which is what tripped Google's rate limit.
       const middle = Math.ceil(texts.length / 2);
-      const left = await this.translateGroup(
-        texts.slice(0, middle),
-        sourceLanguage,
-        targetLanguage,
-        priority
-      );
-      const right = await this.translateGroup(
-        texts.slice(middle),
-        sourceLanguage,
-        targetLanguage,
-        priority
-      );
-      return left.concat(right);
+      const leftTexts = texts.slice(0, middle);
+      const rightTexts = texts.slice(middle);
+      let left;
+      let right;
+      try {
+        left = {
+          values: await this.translateGroup(leftTexts, sourceLanguage, targetLanguage, priority),
+          failed: false,
+          error: null,
+        };
+      } catch (error) {
+        left = { values: new Array(leftTexts.length).fill(null), failed: true, error };
+      }
+      try {
+        right = {
+          values: await this.translateGroup(rightTexts, sourceLanguage, targetLanguage, priority),
+          failed: false,
+          error: null,
+        };
+      } catch (error) {
+        right = { values: new Array(rightTexts.length).fill(null), failed: true, error };
+      }
+      if (left.failed && right.failed) throw left.error || right.error;
+      const combined = left.values.concat(right.values);
+      if (left.failed || right.failed) combined.partialFailure = true;
+      return combined;
     }
 
     parseGoogleResponse(data) {
@@ -199,28 +216,6 @@
       this.rateLimitStreak = 0;
       this.cooldownUntil = 0;
       this.noteSuccess();
-    }
-
-    async directFetch(url, init) {
-      const controller = typeof AbortController === "function" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
-      try {
-        const response = await fetch(url, { ...init, signal: controller ? controller.signal : undefined });
-        const text = await response.text();
-        return {
-          ok: response.ok,
-          status: response.status,
-          text,
-          retryAfter: (response.headers && response.headers.get && response.headers.get("retry-after")) || "",
-        };
-      } catch (error) {
-        if (controller && controller.signal.aborted) {
-          throw googleError("Google Translate request timed out", 0, "timeout", { timedOut: true });
-        }
-        throw error;
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
     }
 
     backgroundFetch(url, init) {
@@ -262,23 +257,14 @@
 
     async fetchResponse(url, init) {
       try {
-        return await this.directFetch(url, init);
-      } catch (directError) {
-        if ((directError && directError.timedOut) || ROOT.pageUnloading) throw directError;
-        // The direct request never got an HTTP answer (CORS / network policy in the content
-        // script). Retry once through the background worker. HTTP errors such as 429 are NOT
-        // retried there — same IP, same block, and a second request only prolongs it.
-        // Only network failures are retried in the background; a 429 would just repeat the block.
-        try {
-          return await this.backgroundFetch(url, init);
-        } catch (bgError) {
-          const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-          throw googleError(
-            `Google Translate request failed: ${(bgError && bgError.message) || bgError}`,
-            0,
-            offline ? "offline" : "network"
-          );
-        }
+        return await this.backgroundFetch(url, init);
+      } catch (bgError) {
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+        throw googleError(
+          `Google Translate request failed: ${(bgError && bgError.message) || bgError}`,
+          0,
+          offline ? "offline" : "network"
+        );
       }
     }
 
