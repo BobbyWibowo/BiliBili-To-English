@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const backgroundSource = readFileSync(resolve(process.cwd(), "background.js"), "utf8");
 const biliSender = { id: "ext-id", url: "https://www.bilibili.com/video/BV1" };
+const biligameSender = { id: "ext-id", url: "https://wiki.biligame.com/example/Test" };
 const popupSender = { id: "ext-id", url: "chrome-extension://ext-id/popup.html" };
 
 let previousChrome;
@@ -92,6 +93,30 @@ afterEach(() => {
 });
 
 describe("bte:bgFetch hardening", () => {
+  it("trusts biligame.com subdomains as content senders", async () => {
+    fetchMock.mockResolvedValue(makeResponse("ok"));
+    const translate = await callBgFetch(
+      {
+        url: "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=hi",
+        method: "GET",
+        headers: {},
+        credentials: "omit",
+      },
+      biligameSender
+    );
+    expect(translate).toMatchObject({ ok: true, text: "ok" });
+    const biliApi = await callBgFetch(
+      {
+        url: "https://api.bilibili.com/x/player/v2?cid=1&bvid=BV1",
+        method: "GET",
+        credentials: "include",
+      },
+      biligameSender
+    );
+    expect(biliApi).toMatchObject({ ok: true, text: "ok" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("exposes Retry-After for rate-limited responses", async () => {
     fetchMock.mockResolvedValue(
       makeResponse("rate limited", 429, {

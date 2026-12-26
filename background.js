@@ -127,27 +127,32 @@ const BG_FETCH_RULES = [
   },
 ];
 
-function isBilibiliPageUrl(value) {
+function isSupportedPageUrl(value) {
   try {
     const url = new URL(String(value || ""));
     if (url.protocol !== "https:" && url.protocol !== "http:") return false;
     const host = url.hostname.toLowerCase();
-    return host === "bilibili.com" || host.endsWith(".bilibili.com");
+    return (
+      host === "bilibili.com" ||
+      host.endsWith(".bilibili.com") ||
+      host === "biligame.com" ||
+      host.endsWith(".biligame.com")
+    );
   } catch (_error) {
     return false;
   }
 }
 
-function isBilibiliContentSender(sender) {
+function isSupportedContentSender(sender) {
   if (!sender) return false;
-  if (isBilibiliPageUrl(sender.url)) return true;
+  if (isSupportedPageUrl(sender.url)) return true;
   const senderUrl = String(sender.url || "");
-  return (!senderUrl || senderUrl.startsWith("about:")) && !!sender.tab && isBilibiliPageUrl(sender.tab.url);
+  return (!senderUrl || senderUrl.startsWith("about:")) && !!sender.tab && isSupportedPageUrl(sender.tab.url);
 }
 
 function isTrustedFetchSender(sender) {
   if (!sender || sender.id !== chrome.runtime.id) return false;
-  if (isBilibiliContentSender(sender)) return true;
+  if (isSupportedContentSender(sender)) return true;
   let extensionBase = "";
   try {
     extensionBase = chrome.runtime.getURL ? chrome.runtime.getURL("") : "";
@@ -207,7 +212,7 @@ function validateFetchRequest(payload, sender) {
   if (!rule) return { error: "Blocked URL" };
   const method = String(payload.method || "GET").toUpperCase();
   if (!rule.methods.includes(method)) return { error: "Blocked method" };
-  if (rule.requireBilibiliSender && !isBilibiliContentSender(sender)) {
+  if (rule.requireBilibiliSender && !isSupportedContentSender(sender)) {
     return { error: "Blocked sender" };
   }
   const headers = validateFetchHeaders(payload.headers, rule.headers);
@@ -375,7 +380,14 @@ if (chrome.runtime.onInstalled && chrome.scripting && chrome.scripting.executeSc
     if (details.reason !== "update") return;
     const scripts = (chrome.runtime.getManifest().content_scripts || []).find((cs) => !cs.world || cs.world === "ISOLATED");
     if (!scripts) return;
-    chrome.tabs.query({ url: ["https://*.bilibili.com/*", "https://bilibili.com/*"] }, (tabs) => {
+    chrome.tabs.query({
+      url: [
+        "https://*.bilibili.com/*",
+        "https://bilibili.com/*",
+        "https://*.biligame.com/*",
+        "https://biligame.com/*",
+      ],
+    }, (tabs) => {
       if (chrome.runtime.lastError || !tabs) return;
       tabs.forEach((tab) => {
         if (tab.discarded) return;

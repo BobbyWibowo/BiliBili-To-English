@@ -12,6 +12,8 @@
   ],
   "host_permissions": [
     "https://*.bilibili.com/*",
+    "https://*.biligame.com/*",
+    "https://biligame.com/*",
     "https://*.hdslb.com/*",
     "https://*.bilivideo.com/*",
     "https://translate.googleapis.com/*",
@@ -63,7 +65,9 @@
   "content_scripts": [
     {
       "matches": [
-        "https://*.bilibili.com/*"
+        "https://*.bilibili.com/*",
+        "https://*.biligame.com/*",
+        "https://biligame.com/*"
       ],
       "js": [
         "languages/en.js",

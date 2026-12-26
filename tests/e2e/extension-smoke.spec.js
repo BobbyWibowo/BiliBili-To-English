@@ -15,6 +15,9 @@ test("loads the service worker and popup", async ({ extension }) => {
 test("loads the expected built local-unsigned manifest", async ({ extension }) => {
   expect(extension.manifest.permissions).not.toContain("activeTab");
   expect(extension.manifest.host_permissions).toContain("https://*.bilivideo.com/*");
+  expect(extension.manifest.host_permissions).toContain("https://*.biligame.com/*");
+  expect(extension.manifest.host_permissions).toContain("https://biligame.com/*");
+  expect(extension.manifest.content_scripts[0].matches).toContain("https://*.biligame.com/*");
   expect(extension.manifest.content_scripts.every((entry) => entry.matches.every((match) => match.startsWith("https://")))).toBe(true);
   if (extension.browser === "firefox" && extension.target === "built") {
     expect(extension.extensionId).toBe("bilibili-to-english-local-unsigned@bobbywibowo.dev");

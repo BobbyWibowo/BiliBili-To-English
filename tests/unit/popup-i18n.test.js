@@ -24,6 +24,7 @@ describe("popup i18n locale parity", () => {
       glossaryEntries: "Entries: {count}",
       serviceOrderHint: "Drag to reorder. Enabled services are tried from top to bottom.",
       serviceRequired: "Keep at least one service enabled.",
+      notOnBili: "Open a Bilibili or Biligame page to see translations.",
     });
     expect(locales.en.hoyoverseGlossary).toBeUndefined();
     expect(locales.en.fallbackGoogle).toBeUndefined();

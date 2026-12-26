@@ -21,16 +21,21 @@
   let disposed = false;
   const instanceId = `${Date.now()}-${Math.random()}`;
 
-  function isBilibiliHost(hostname) {
+  function isSupportedHost(hostname) {
     const host = String(hostname || "").toLowerCase();
-    return host === "bilibili.com" || host.endsWith(".bilibili.com");
+    return (
+      host === "bilibili.com" ||
+      host.endsWith(".bilibili.com") ||
+      host === "biligame.com" ||
+      host.endsWith(".biligame.com")
+    );
   }
 
   function shouldActivateHere() {
-    if (isBilibiliHost(location.hostname)) return true;
+    if (isSupportedHost(location.hostname)) return true;
     if (window.top === window.self) return false;
     const ref = String(document.referrer || "");
-    return /https?:\/\/([^/]*\.)?bilibili\.com(\/|$)/i.test(ref);
+    return /https?:\/\/([^/]*\.)?(?:bilibili|biligame)\.com(\/|$)/i.test(ref);
   }
 
   function ensureLanguageManagerFallback() {

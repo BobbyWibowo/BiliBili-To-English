@@ -393,19 +393,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
   }
 
+  const SUPPORTED_TAB_PATTERNS = [
+    "https://*.bilibili.com/*",
+    "https://bilibili.com/*",
+    "https://*.biligame.com/*",
+    "https://biligame.com/*",
+  ];
+
+  function isSupportedHost(hostname) {
+    const host = String(hostname || "").toLowerCase();
+    return (
+      host === "bilibili.com" ||
+      host.endsWith(".bilibili.com") ||
+      host === "biligame.com" ||
+      host.endsWith(".biligame.com")
+    );
+  }
+
   function refreshPageHint() {
     const hint = document.getElementById("pageHint");
     if (!hint || !chrome?.tabs?.query) return;
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       void chrome.runtime?.lastError;
       const url = String((tabs && tabs[0] && tabs[0].url) || "");
-      let onBili = false;
+      let supported = false;
       try {
-        const host = new URL(url).hostname;
-        onBili = host === "bilibili.com" || host.endsWith(".bilibili.com");
+        supported = isSupportedHost(new URL(url).hostname);
       } catch (_error) {
       }
-      hint.style.display = url && !onBili ? "block" : "none";
+      hint.style.display = url && !supported ? "block" : "none";
     });
   }
 
@@ -424,8 +440,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function refreshEngineStatus() {
     if (!els.engineStatus || !chrome?.tabs?.query) { updateEngineStatusLine(); return; }
-    chrome.tabs.query({ url: ["https://*.bilibili.com/*", "https://bilibili.com/*"] }, (tabs) => {
-      // Prefer the tab the user is looking at when several Bilibili tabs are open.
+    chrome.tabs.query({ url: SUPPORTED_TAB_PATTERNS }, (tabs) => {
+      // Prefer the tab the user is looking at when several supported tabs are open.
       const list = tabs || [];
       const tab = list.find((t) => t.active && t.highlighted) || list.find((t) => t.active) || list[0];
       if (!tab) { lastRuntimeStatus = null; updateEngineStatusLine(); return; }
@@ -628,7 +644,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function sendToBiliTabs(payload) {
     if (!chrome?.tabs?.query) return;
-    chrome.tabs.query({ url: ["https://*.bilibili.com/*", "https://bilibili.com/*"] }, (tabs) => {
+    chrome.tabs.query({ url: SUPPORTED_TAB_PATTERNS }, (tabs) => {
       (tabs || []).forEach((tab) => {
         chrome.tabs.sendMessage(tab.id, payload, () => {
           void chrome.runtime?.lastError;
