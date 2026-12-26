@@ -464,6 +464,22 @@
       return false;
     }
 
+    targetAllowsCjkOutput(targetLanguage) {
+      return String(targetLanguage || "en").trim().toLowerCase().split(/[-_]/)[0] === "ja";
+    }
+
+    containsUntranslatedCjkOutput(text, targetLanguage) {
+      if (this.targetAllowsCjkOutput(targetLanguage)) return false;
+      return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
+        String(text || "")
+      );
+    }
+
+    sourceRequiresTranslation(text, targetLanguage) {
+      if (this.targetAllowsCjkOutput(targetLanguage)) return false;
+      return this.hasUntranslatedSourceText(text);
+    }
+
     completedGlossaryResult(prepared, normalizedRaw, options) {
       if (this.hasUntranslatedSourceText(prepared)) return null;
       return this.postprocessTranslationText(prepared, normalizedRaw, options) || prepared;
@@ -1346,16 +1362,38 @@
         }
         const nextUnresolved = [];
         let produced = 0;
+        const requestFailed = threwThisEngine;
+        let untranslatedCjkFailure = false;
         unresolved.forEach((originalIndex, subsetIndex) => {
           const translated = subsetOut[subsetIndex];
-          if (translated) {
+          const input = subsetTexts[subsetIndex];
+          const outputHasCjk = !!translated && this.containsUntranslatedCjkOutput(translated, options.targetLanguage);
+          const outputUnchangedCjk =
+            outputHasCjk && this.normalizeText(translated) === this.normalizeText(input);
+          if (translated && !outputUnchangedCjk) {
             produced += 1;
             values[originalIndex] = translated;
             usedEngine[originalIndex] = engineName;
-          } else {
+            return;
+          }
+          if (
+            requestFailed ||
+            outputUnchangedCjk ||
+            this.sourceRequiresTranslation(input, options.targetLanguage)
+          ) {
+            if (!requestFailed) untranslatedCjkFailure = true;
             nextUnresolved.push(originalIndex);
           }
         });
+        if (untranslatedCjkFailure) {
+          threw = true;
+          threwThisEngine = true;
+          const engine = this.engines[engineName];
+          lastError = new Error((engine && engine.lastError) || "untranslated CJK output");
+          lastError.status = 503;
+          lastError.reason = "untranslated-cjk";
+          lastErrorEngine = engineName;
+        }
         unresolved = nextUnresolved;
         const engine = this.engines[engineName];
         // Engines that raise on every real failure (Google) return null only for text that needs

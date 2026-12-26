@@ -306,6 +306,80 @@ describe("TranslationManager fallback caching", () => {
     expect(backend.entries.has("v1::microsoft@2::auto::en::世界")).toBe(true);
   });
 
+  it("treats null unchanged output for CJK sources as a failure and retries fallback engines", async () => {
+    const { manager, state } = createHarness({
+      enabledServices: ["google", "microsoft"],
+      handlers: {
+        google: () => [null],
+        microsoft: (texts) => texts.map((text) => `M:${text}`),
+      },
+    });
+    const result = await manager.translateMany(["哼哼"], { area: "danmaku" });
+    expect(result[0].translation).toBe("M:哼哼");
+    expect(state.googleCalls).toBe(1);
+    expect(state.microsoftCalls).toBe(1);
+  });
+
+  it("treats unchanged engine output that still contains CJK as a failure", async () => {
+    const { manager, state } = createHarness({
+      enabledServices: ["google", "microsoft"],
+      handlers: {
+        google: (texts) => texts.map((text) => text),
+        microsoft: (texts) => texts.map((text) => `M:${text}`),
+      },
+    });
+    const result = await manager.translateMany(["哼哼"], { area: "danmaku" });
+    expect(result[0].translation).toBe("M:哼哼");
+    expect(state.googleCalls).toBe(1);
+    expect(state.microsoftCalls).toBe(1);
+  });
+
+  it("keeps authoritative nulls for sources that do not require translation", async () => {
+    const { manager, state } = createHarness({
+      enabledServices: ["google", "microsoft"],
+      handlers: {
+        google: () => [null],
+        microsoft: (texts) => texts.map((text) => `M:${text}`),
+      },
+    });
+    const result = await manager.translateMany(["Plain English text"], { area: "page" });
+    expect(result[0].translation).toBeNull();
+    expect(state.googleCalls).toBe(1);
+    expect(state.microsoftCalls).toBe(0);
+  });
+
+  it("does not negative-cache repeated CJK failures after all engines decline", async () => {
+    const { manager, state } = createHarness({
+      enabledServices: ["google", "microsoft"],
+      handlers: {
+        google: () => [null],
+        microsoft: () => [null],
+      },
+    });
+    const result = await manager.translateMany(["哼哼"], { area: "danmaku" });
+    expect(result[0].translation).toBeNull();
+    expect(state.googleCalls).toBe(1);
+    expect(state.microsoftCalls).toBe(1);
+    expect(manager.peekCached("哼哼", { area: "danmaku" }).fromCache).toBe(false);
+    expect(manager.sessionCache.has("v1::google@2::auto::en::哼哼")).toBe(false);
+    expect(manager.sessionCache.has("v1::microsoft@2::auto::en::哼哼")).toBe(false);
+  });
+
+  it("allows unchanged CJK output when the target language uses CJK script", async () => {
+    const { manager, state } = createHarness({
+      targetLanguage: "ja",
+      enabledServices: ["google", "microsoft"],
+      handlers: {
+        google: () => [null],
+        microsoft: (texts) => texts.map((text) => `M:${text}`),
+      },
+    });
+    const result = await manager.translateMany(["哼哼"], { area: "danmaku", targetLanguage: "ja" });
+    expect(result[0].translation).toBeNull();
+    expect(state.googleCalls).toBe(1);
+    expect(state.microsoftCalls).toBe(0);
+  });
+
   it("reports the actual fallback engine for initial results and pending waiters", async () => {
     let release;
     const gate = new Promise((resolve) => {
@@ -772,7 +846,7 @@ describe("TranslationManager fallback caching", () => {
     });
     window.BTE.GoogleEngine.prototype.reportsErrors = true;
     await manager.initialize();
-    const result = await manager.translateMany(["测试空结果"], { area: "page" });
+    const result = await manager.translateMany(["Plain English text"], { area: "page" });
     expect(result[0].translation).toBeNull();
     expect(state.microsoftCalls).toBe(0);
   });
