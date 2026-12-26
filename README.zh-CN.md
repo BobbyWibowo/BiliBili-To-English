@@ -3,7 +3,7 @@
 在 B 站页面上直接显示英文（或其他语言）翻译，实时生效。
 
 [![Fork signed build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2FBobbyWibowo%2FBiliBili-To-English%2Freleases%2Fdownload%2Ffirefox-build%2Fupdates.json&query=%24.addons%5B%27bilibili-to-english-fork%40bobbywibowo.dev%27%5D.updates%5B0%5D.version&label=%E5%B7%B2%E7%AD%BE%E5%90%8D%E7%89%88%E6%9C%AC)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
-[![GitHub release date](https://img.shields.io/github/release-date/BobbyWibowo/BiliBili-To-English)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
+[![Last build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FBobbyWibowo%2FBiliBili-To-English%2Freleases%2Ftags%2Ffirefox-build&query=%24.updated_at&label=%E6%9C%80%E8%BF%91%E6%9E%84%E5%BB%BA&cacheSeconds=300)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
 [![GitHub issues](https://img.shields.io/github/issues/BobbyWibowo/BiliBili-To-English?color=red)](https://github.com/BobbyWibowo/BiliBili-To-English/issues)
 [![GitHub license](https://img.shields.io/github/license/BobbyWibowo/BiliBili-To-English?color=lightgrey)](https://github.com/BobbyWibowo/BiliBili-To-English/blob/main/LICENSE)
 

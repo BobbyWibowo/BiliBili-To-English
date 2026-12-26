@@ -3,7 +3,7 @@
 Переводите BiliBili на русский (или другой язык) прямо на странице, в реальном времени.
 
 [![Fork signed build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2FBobbyWibowo%2FBiliBili-To-English%2Freleases%2Fdownload%2Ffirefox-build%2Fupdates.json&query=%24.addons%5B%27bilibili-to-english-fork%40bobbywibowo.dev%27%5D.updates%5B0%5D.version&label=%D0%BF%D0%BE%D0%B4%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%BD%D0%B0%D1%8F%20%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B0)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
-[![GitHub release date](https://img.shields.io/github/release-date/BobbyWibowo/BiliBili-To-English)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
+[![Last build](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FBobbyWibowo%2FBiliBili-To-English%2Freleases%2Ftags%2Ffirefox-build&query=%24.updated_at&label=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D1%8F%D1%8F%20%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B0&cacheSeconds=300)](https://github.com/BobbyWibowo/BiliBili-To-English/releases/tag/firefox-build)
 [![GitHub issues](https://img.shields.io/github/issues/BobbyWibowo/BiliBili-To-English?color=red)](https://github.com/BobbyWibowo/BiliBili-To-English/issues)
 [![GitHub license](https://img.shields.io/github/license/BobbyWibowo/BiliBili-To-English?color=lightgrey)](https://github.com/BobbyWibowo/BiliBili-To-English/blob/main/LICENSE)
 
